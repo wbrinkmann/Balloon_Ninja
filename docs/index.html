@@ -12,7 +12,7 @@
       margin: 40px auto;
       padding: 0 20px;
       color: #222;
-      background-color: #6ea3d9;
+      background-color: #a4896c;
     }
 
     /* Tab bar styling */
@@ -28,7 +28,7 @@
       padding: 10px 16px;
       font-size: 16px;
       cursor: pointer;
-      color: #209dd2;
+      color: #d15e0c;
       border-bottom: 2px solid transparent;
       margin-bottom: -2px;
     }
@@ -64,7 +64,7 @@
 
   <h1>Balloon Ninja</h1>
 
-  <!-- Tab Buttons -->>
+  <!-- Tab Buttons -->
   <div class="tab-bar">
     <button class="tab-btn active" onclick="openTab(event, 'milestone-1')">Milestone 1</button>
     <button class="tab-btn" onclick="openTab(event, 'milestone-2')">Milestone 2</button>
@@ -75,21 +75,115 @@
   <div id="milestone-1" class="tab-content active">
     <h2>Milestone 1 Update</h2>
     <p><em>Date: November 22, 2026</em></p>
-    <p>Tracking multiple balloons of various colors at once has been implemented. After research we decided that as long as the HSV ranges are kept strict and low detection radii are filtered out, color detection is good enough for detecting balloons. The only current limitation of color tracking is that HSV ranges have to be tuned if when moving between work environments, the lighting strongly differs. </p>
+    
+<h2>Milestone 1 Update</h2>
+<p><em>Date: November 22, 2026</em></p>
 
-    <video controls>
-        <source src="assets/Mileston1_assets/BalloonTracking_Milestone1.mp4" type="video/mp4">
-        Your browser does not support the video tag.
-    </video>
+    <p>This is the first update to our ENGR3590 Computational Robotics Final Project. This project is inspired by the Fruit Ninja by HalfBrick Studios game and explores various concepts such as planning, inverse kinematics, and machine vision. The project will use the Kinova robotic arm and camera to intercept falling balloons. This is the Minimum Viable Product (MVP), and the full description can be found under the Project Proposal Tab.</p>
 
-    <p>Major updates include: Connecting the arm with ros2, using the joystick controller to teleop the arm - communicates through ros2, writing the setup file. </p>
+    <p>For this milestone we had a few specific goals that we want to highlight below, corresponding to the main sub-divisions we have identified for this project: machine vision, balloon trajectory, and arm mapping and control.</p>
 
-    <video controls>
+    <h3>Milestone 1 Goals &amp; Accomplishments</h3>
+    <ol>
+    <li>
+        <strong>Goal:</strong> Start using a robot arm and learn ranges, poking, speed and accuracy to later incorporate that understanding into the project itself.
+        <ul>
+        <li><strong>Accomplished:</strong> We successfully identified which available robotic arm we would use (Kinova), connected the arm with ROS2, used a joystick controller to teleoperate the arm and communicated with it through ROS2. We have also written the setup file which can be found in our GitHub repository. Below is a video of the working arm.</li>
+        </ul>
+        <video controls>
         <source src="assets/Mileston1_assets/RobotArmWorking_Milestone1.mp4" type="video/mp4">
         Your browser does not support the video tag.
-    </video>
+        </video>
+    </li>
 
-    <p> We have looked into this and while theoretical physics is kinda interesting, it alone will not be sufficient, so we are hoping to incorporate it with a Kalman filter. Currently learning how it operates, reading skeleton code, and will then try implementing over break, for milestone 2. This will then inform the inverse kinematics for the robot arm. Determined that from machine vision will have the u, v, radius (potentially converted into x, y coordinates) to then predict. <p></p>
+    <li>
+        <strong>Goal:</strong> Detect one and track one balloon with a live video stream using computer vision.
+        <ul>
+        <li><strong>Accomplished:</strong> Tracking multiple balloons of various colors at once has been implemented. After research we decided that as long as the HSV ranges are kept strict and low detection radii are filtered out, color detection is good enough for detecting balloons. The only current limitation of color tracking is that HSV ranges have to be tuned if, when moving between work environments, the lighting strongly differs. Below is a video demonstrating our current implementation.</li>
+        </ul>
+        <!-- Replace filename below with your OpenCV tracking video -->
+        <video controls>
+        <source src="assets/Mileston1_assets/BalloonTracking_Milestone1.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+        </video>
+    </li>
+
+    <li>
+        <strong>Goal:</strong> Research and determine next steps for balloon and arm trajectory.
+        <ul>
+        <li><strong>Accomplished:</strong> Read and identify various sources to build off of. We looked into theoretical physics which alone will not be sufficient, and are instead planning to utilize a Kalman filter. We determined that from machine vision we will have the <em>u</em>, <em>v</em>, and radius that may be converted into <em>x</em>, <em>y</em> coordinates to then predict the motion.</li>
+        </ul>
+    </li>
+
+    <li>
+        <strong>Goal:</strong> Research intro reinforcement learning.
+        <ul>
+        <li><strong>Accomplished:</strong> Determined this adds complexity—but we are still interested and continuing to learn more. We will work in parallel with inverse kinematics to determine if reinforcement learning will help with timing (having the robot arm move the same path, changing balloon throwing time) or if reinforcement learning can actually help with arm movement.</li>
+        </ul>
+    </li>
+    </ol>
+
+    <h3>Targets for Milestone 2 (December 7th Update)</h3>
+    <p>Some of these goals began discussing what we wish to accomplish for Milestone 2, and here are our specific targets:</p>
+    <ul>
+    <li>The next step in the OpenCV detection part of the project is creating a coordinate plane. When a balloon is detected, its world coordinates (<em>x</em>, <em>y</em> values in meters) should be stored to be used by trajectory prediction.
+        <ul>
+        <li>Kalman Filter implementation</li>
+        <li>Arm movement: create a path for poking the balloon (inverse kinematics)</li>
+        <li>Figure out how the balloon trajectory is published so that the robot arm can read and know what point to move to
+            <ul>
+            <li>We have a few different ideas for how this may occur, and an internal deadline before the milestone update will be at the end of Monday, November 30th, in determining which method we will pursue.</li>
+            </ul>
+        </li>
+        </ul>
+    </li>
+    </ul>
+
+    <h3>References &amp; Resources</h3>
+    <p>Currently, we are on track with our timeline, and this next milestone phase will determine if our MVP and stretch goals will need to be updated. To that extent, some of the work we have been reading and looking at to ensure we have a basis going into this next phase include:</p>
+    <ul>
+    <li><strong>Reinforcement Learning</strong>
+        <ul>
+        <li><a href="https://nandakishorej8.medium.com/part-1-policy-based-reinforcement-learning-a-detailed-study-1d4e9b8b5239" target="_blank" rel="noopener noreferrer">Policy Based Reinforcement Learning (Part 1)</a></li>
+        <li><a href="https://nandakishorej8.medium.com/part-2-policy-based-reinforcement-learning-openais-cartpole-with-reinforce-algorithm-18de8cb5efa4" target="_blank" rel="noopener noreferrer">Part 2: OpenAI's CartPole with REINFORCE Algorithm</a></li>
+        <li>Example Code: <a href="https://medium.com/ai-disruption/develop-your-own-game-using-reinforcement-learning-bb9b7f23833f" target="_blank" rel="noopener noreferrer">Develop Your Own Game Using Reinforcement Learning</a></li>
+        </ul>
+    </li>
+    <li><strong>Fun Robo Website</strong>
+        <ul>
+        <li><a href="https://funrobo-olin.notion.site/Course-Schedule-17caf89906bc81e19decc1580148a3a2" target="_blank" rel="noopener noreferrer">FunRobo Course Schedule</a></li>
+        </ul>
+    </li>
+    <li><strong>Kalman Filter</strong>
+        <ul>
+        <li><a href="https://thekalmanfilter.com/kalman-filter-explained-simply/" target="_blank" rel="noopener noreferrer">Kalman Filter Explained Simply</a></li>
+        <li><a href="https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python/blob/master/kf_book/mkf_internal.py" target="_blank" rel="noopener noreferrer">Kalman and Bayesian Filters in Python (mkf_internal.py)</a></li>
+        <li><a href="https://github.com/comprobo25/recitation_examples/blob/main/kalman_filters/kalman_filter_solution.ipynb" target="_blank" rel="noopener noreferrer">CompRobo25 Kalman Filter Solution Notebook</a></li>
+        </ul>
+    </li>
+    <li><strong>Bayesian Filter</strong>
+        <ul>
+        <li><a href="https://users.aalto.fi/~ssarkka/pub/bfs_book_2023_online.pdf" target="_blank" rel="noopener noreferrer">Bayesian Filtering and Smoothing (PDF)</a></li>
+        </ul>
+    </li>
+    <li><strong>Inverse Kinematics</strong>
+        <ul>
+        <li><a href="https://motion.cs.illinois.edu/RoboticSystems/InverseKinematics.html" target="_blank" rel="noopener noreferrer">Robotic Systems: Inverse Kinematics</a></li>
+        <li><a href="https://github.com/INITRobots/OcclusionsfreeIKP/blob/main/Kinova_Gen3_Lite_IKP.py" target="_blank" rel="noopener noreferrer">Kinova Gen3 Lite IKP Script</a></li>
+        </ul>
+    </li>
+    <li><strong>Kinova Arm</strong>
+        <ul>
+        <li><a href="https://github.com/Kinovarobotics/ros2_kortex/tree/jazzy" target="_blank" rel="noopener noreferrer">Kinova Robotics ros2_kortex (Jazzy)</a></li>
+        </ul>
+    </li>
+    <li><strong>Probabilistic Robotics Textbook</strong>
+        <ul>
+        <li><a href="https://docs.ufpr.br/~danielsantos/ProbabilisticRobotics.pdf" target="_blank" rel="noopener noreferrer">Probabilistic Robotics (PDF)</a></li>
+        </ul>
+    </li>
+    </ul>
+
   </div>
 
   <div id="milestone-2" class="tab-content">
@@ -102,11 +196,10 @@
     <p>Overview of the project.</p>
     <h3>What is the main idea of the project?</h3>
     <ul>
-    <li>Fruit Ninja inspired - Throwing balloon into air and having a robot arm pop it (with needle or knife?)</li>
     <li>We want to utilize machine vision to detect a balloon, mathematically predict its trajectory, and create an algorithm to have the robot arm move to the predicted position and pop the balloon. The stretch/complete idea is to have something very similar to fruit ninja where the arm is able to pop multiple balloons viewed by the camera.</li>
     </ul>
 
-    <h3>Provide some motivation for your project. Why does your team want to pursue this? What possible applications does the project have?</h3>
+    <h3>What is the motivation for this project?</h3>
     <ul>
     <li>We all need some whimsy in our lives and drawing back on a childhood favorite game was a fun concept idea. We all united under this initial idea and then as we explored the feasibility and concepts needed we found a large interest in the overlap. As all of us wish to pursue working with a physical robot, in specific the robotic arm, this project idea both satisfied a whimsical fun application and our learning objectives (outlined below).</li>
     <li>This project is not directly applicable to the real world, however, the concepts which will be learned and the robotics arm manipulation are translatable to real world applications. This robot looks at finding a moving object, similarly in an orchard an apple may be swaying and a robot needs to pick it. Here, we are not picking, but the tracking and moving of the robot arm is similar. This can also be said for a manufacturing floor where as an item moves across the floor, a robot may need to identify it and pick it, similar to this project's intentions.</li>
@@ -137,6 +230,40 @@
         <li>Using a knife to pop the balloon, like a slash. (yes, we promise to first write a safety protocol)</li>
         </ul>
     </li>
+    </ul>
+
+    <h2>Team Roles &amp; Initial Responsibilities</h2>
+
+    <h3>Matthew</h3>
+    <ul>
+    <li>Detection and live tracking of multiple balloons of various colors
+        <ul>
+        <li><strong>Stretch:</strong> Potentially detecting specific types of balloons and assigning them point values</li>
+        </ul>
+    </li>
+    <li>Visualizers</li>
+    </ul>
+
+    <h3>Wynona</h3>
+    <ul>
+    <li>Balloon trajectory and tracking</li>
+    <li>From OpenCV into math of tracking</li>
+    <li>Reinforcement learning</li>
+    <li>Initial website creation</li>
+    </ul>
+
+    <h3>Ellie</h3>
+    <ul>
+    <li>How to deal with balloon-to-robot data and publishing</li>
+    <li>Arm or balloon mapping</li>
+    <li>Reinforcement learning to decide optimal arm path</li>
+    </ul>
+
+    <h3>Avani</h3>
+    <ul>
+    <li>Arm path mapping</li>
+    <li>Inverse kinematics</li>
+    <li>Learning reinforcement learning and implementing it</li>
     </ul>
   </div>
 
