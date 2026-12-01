@@ -243,6 +243,7 @@ if __name__ == "__main__":
 
     for joint in robot.arm_joints:
         print(f"\n{joint.name}")
+        print(f"  Joint Type: {joint.joint_type}")
         print(f"  Parent: {joint.parent}")
         print(f"  Child: {joint.child}")
         print(f"  Origin XYZ: {joint.origin_xyz}")
