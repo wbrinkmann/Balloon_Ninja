@@ -23,24 +23,27 @@ def main():
             display = frame.copy() 
             # Create the detection list
             detection_list = detect_balloons(frame)
+            
+            iteration = 0
             # Draw a radius sized circle around each detection
             for detection in detection_list:
-                u,v,radius = detection
-                # Convert center to integer
-                center = (round(u),round(v))
-                # Draw a green outline around the ball
-                cv2.circle(display,center,round(radius),(0,255,0),2)
-                # Create a detection status
-                status = "ball detected"
-            else:
-                status = "no ball detected"
+                iteration += 1
+                ((u,v,radius),color) = detection
+                print(detection)
+                if detection is not ((0,0,0), color):
+                    # Convert center to integer
+                    center = (round(u),round(v))
+                    # Draw a green outline around the ball
+                    cv2.circle(display,center,round(radius),(0,255,0),2)
+                    # Red dot center
+                    cv2.circle(display,center,3,(0,0,255),-1)
+                    # Display status of each balloon in top left
+                    cv2.putText(
+                        display, f"{color} center: {center}, radius: {round(radius)}", (10, 25*iteration),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                        (0, 255, 0), 2,
+                        )
 
-            # Display status in top left
-            cv2.putText(
-                display, status, (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7,
-                (0, 255, 0), 2,
-            )
             # Display the live video
             cv2.imshow("Live ball detection", display)
             # q: quit

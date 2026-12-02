@@ -26,11 +26,18 @@ def get_hsv_bounds(color):
     Returns:
         low,high tuples of the hsv range
     """
+    # Match input color to HSV values
     match color:
+        case "red":
+            return (175,75,90), (179,180,200)
         case "blue":
-            return (110, 65, 65), (123, 170, 180)
+            return (103, 90, 130), (111, 175, 205)
         case "green":
-            return (40, 80, 80), (80, 255, 255)
+            return (33, 35, 75), (48, 175, 255)
+        case "purple":
+            return (137,60,115), (146,115,195)
+        #case "pink":
+            #return (172,120,170), (179,190,255)
         case _:
             raise ValueError("Unknown color")
 
@@ -58,6 +65,10 @@ def detect_balloon_color(image,color):
     largest = max(contours,key=cv2.contourArea)
     # Get the center coordinate and radius of the circle
     (u,v), radius = cv2.minEnclosingCircle(largest)
+    # Filter out noise
+    if radius < 15:
+        return None
+    #print(f"{color} radius: {radius}, u: {round(u)}, v: {round(v)}")
     return u,v,radius
 
 def detect_balloons(image):
@@ -69,11 +80,13 @@ def detect_balloons(image):
     """
     # List of detections to use
     detection_list = []
-    for color in ("blue","green"):
+    for color in ("red","blue","green","purple"):
         # Add detection to list
         detection = detect_balloon_color(image,color)
         if detection is not None:
-            detection_list.append(detection)
+            detection_list.append((detection,color))
+        else:
+            detection_list.append(((0,0,0),color))
     return detection_list
             
 
