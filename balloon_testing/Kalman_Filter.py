@@ -58,6 +58,9 @@ def get_Q_3d(dt, accel_var):
     """
     9x9 process noise matrix Q
     Returns a white noise model Q according to dt and accel_var
+
+    dt: time step between camera frames in seconds
+    accel_var: variance of acceleration that can't be modeled
     """
     # 1D kinematic white-noise block for [pos, vel, acc]
     q_1d = (
@@ -101,7 +104,9 @@ def get_R_3d(sensor_var_xy, sensor_var_z):
 
 
 # Trying to predict the interception -
-def predict_intercept(x_state, y_strike, max_horizon=3.0, step_dt=0.01):
+def predict_intercept(
+    x_state, y_strike, current_time=0.0, max_horizon=3.0, step_dt=0.01
+):
     """
     Predicting where the balloon will be when it hits the horizontal plane that the Kinova arm is striking at.
 
@@ -117,32 +122,44 @@ def predict_intercept(x_state, y_strike, max_horizon=3.0, step_dt=0.01):
         time_to_hit (float or None): Seconds until balloon reaches y_strike
         future_path (np.ndarray): Nx3 array of predicted future points for plotting
     """
-    px, py, pz, vx, vy, vz, ax, ay, az = x_state
+    px, py, pz, vx, vy, vz, ax_drag, ay_drag, az_drag = x_state
     future_path = []
 
     # This is kinda sketch and needs to be explained in write-up
 
-    cd = 0.47  # drag coefficient for a sphere
-    rho_air = 1.225  # Air density (kg/m^3)
-    radius_m = 0.14  # Balloon radius (m)
-    area = np.pi * radius_m**2
-    volume = (4.0 / 3.0) * np.pi * radius_m**3
+    # cd = 0.47  # drag coefficient for a sphere
+    # rho_air = 1.225  # Air density (kg/m^3)
+    # radius_m = 0.14  # Balloon radius (m)
+    # area = np.pi * radius_m**2
+    # volume = (4.0 / 3.0) * np.pi * radius_m**3
 
-    m_added = 0.5 * rho_air * volume  # Approximate balloon mass
-    m_total = 0.004 + m_added  # Approximate balloon mass + added air mass (kg)
+    # m_added = 0.5 * rho_air * volume  # Approximate balloon mass
+    # m_total = 0.004 + m_added  # Approximate balloon mass + added air mass (kg)
 
-    g = -9.81  # Gravity (m/s^2)
+    # g = -9.81  # Gravity (m/s^2)
 
-    # Quadratic drag acceleration: a_drag = -(0.5 * rho * Cd * A / m_total) * |v| * v
-    drag_factor = (0.5 * rho_air * cd * area) / m_total  # 1/m
+    # # Quadratic drag acceleration: a_drag = -(0.5 * rho * Cd * A / m_total) * |v| * v
+    # drag_factor = (0.5 * rho_air * cd * area) / m_total  # 1/m
+
+    # Constants
+    g = -9.82  # Gravity (m/s^2)
+    v_terminal = (
+        0.9144  # (m/s) - this is taken from approx. 3 ft/s from measurements taken
+    )
+
+    # TO DO: Explain drag and all in write-up
+    # Quadratic drag parameter - assuming mass to be negligble right now
+    kappa = abs(g) / (v_terminal**2)
 
     # From initial videos taken we approximated the balloons falling at roughly 3 ft/s which is now being assumed the terminal velocity
 
     sim_t = 0.0
     while sim_t < max_horizon:
-        ax_drag = -drag_factor * vx  # horizontal air drag
-        ay_drag = g - drag_factor * vy  # gravity + vertical air drag
-        az_drag = -drag_factor * vz  # depth air drag
+        # Quadratic drag uses both speed and velocity ()
+        speed = math.sqrt(vx**2 + vy**2 + vz**2)
+        ax_drag = -kappa * speed * vx  # horizontal air drag
+        ay_drag = g - kappa * speed * vy  # gravity, vertical air drag and speed
+        az_drag = -kappa * speed * vz  # depth air drag
 
         #  velocity changing based on acceleration and drag
         vx += ax_drag * step_dt
@@ -160,9 +177,20 @@ def predict_intercept(x_state, y_strike, max_horizon=3.0, step_dt=0.01):
 
         # Check if balloon has fallen down to or past the horizontal plane
         if py <= y_strike:
-            return np.array([px, y_strike, pz]), sim_t, np.array(future_path)
+            # how much time until reaching target
+            prev_py = future_path[-2][1] if len(future_path) >= 2 else x_state[1]
+            dy = prev_py - py  # change in position
+            frac = (prev_py - y_strike) / dy if dy > 1e-9 else 1.0  # double check this
+            time_to_hit = (sim_t - step_dt) + frac * step_dt
 
-    return None, None, np.array(future_path)
+            return (
+                np.array([px, y_strike, pz], dtype=np.float64),
+                time_to_hit,
+                current_time + time_to_hit,
+                np.array(future_path, dtype=np.float64),
+            )
+
+    return None, None, None, np.array(future_path, dtype=np.float64)
 
     # for t in np.arange(0.0, max_horizon, step_dt):
     #     # Projection using current velocity & acceleration
@@ -267,9 +295,9 @@ def simulate_falling_balloon(
         # camera noise
         noise = np.array(
             [
-                np.random.randn(0.0, sensor_std_xy),
-                np.random.randn(0.0, sensor_std_xy),
-                np.random.randnl(0.0, sensor_std_z),
+                np.random.normal(0.0, sensor_std_xy),
+                np.random.normal(0.0, sensor_std_xy),
+                np.random.normal(0.0, sensor_std_z),
             ]
         )
         true_xyz.append(pos.copy())
@@ -309,6 +337,10 @@ if __name__ == "__main__":
     # Simulated 3D camera detections
     true_poses, observations = simulate_falling_balloon(dt=dt, steps=45)
 
+    # Ground-truth frame and time for comparison
+    hit_frames = np.where(true_poses[:, 1] <= y_strike)[0]  # AI
+    true_hit_time = hit_frames[0] * dt if len(hit_frames) > 0 else None  # AI
+
     # Initialize 9D state using the first detection (this needs to be updated from Matthew's code!!!)
     z0 = observations[0]
     x = np.array(
@@ -320,8 +352,8 @@ if __name__ == "__main__":
             0.0,
             0.0,  # Initial [vx, vy, vz] guess
             0.0,
+            -4.0,  # Initial acceleration
             0.0,
-            -4.0,  # Initial [ax, ay, az] guess (this is thought to be net downward accel as with drag we are assuming less than < 9.81 m/s^2 accel)
         ]
     )
 
@@ -351,19 +383,35 @@ if __name__ == "__main__":
     x_filter = []
     intercept_guesses = []
 
-    # Iterate through observations
     for step_idx, z in enumerate(observations):
-        # This is for the simulated, will need to change for live ROS2
+        now = step_idx * dt
         x_predict, P_predict = predict(x, P, F, Q)
         x, P = update(x_predict, P_predict, z, H, R)
-        x_filter.append(x.copy())
 
-        # Predicting where the balloon will cross horizontal plane
-        hit_pt, t_hit, future_path = predict_intercept(x, y_strike=y_strike)
-        if hit_pt is not None:
-            intercept_guesses.append((step_idx, hit_pt, t_hit))
+        hit_pt, t_rem, t_abs, _ = predict_intercept(
+            x, y_strike=y_strike, current_time=now
+        )
+        if hit_pt is not None and step_idx % 5 == 0:
+            print(
+                f"t={now:4.2f}s | Hit in {t_rem:4.2f}s (at t={t_abs:4.2f}s, "
+                f"true={true_hit_time:4.2f}s) | X={hit_pt[0]:.3f}m"
+            )
+    # Previous
+    # # Iterate through observations
+    # for step_idx, z in enumerate(observations):
+    #     now = step_idx * dt
+    #     # This is for the simulated, will need to change for live ROS2
+    #     x_predict, P_predict = predict(x, P, F, Q)
+    #     x, P = update(x_predict, P_predict, z, H, R)
+    #     x_filter.append(x.copy())
 
-    xf = np.array(x_filter)
+    #     # Predicting where the balloon will cross horizontal plane
+    #     hit_pt, t_hit, future_path = predict_intercept(x, y_strike=y_strike)
+
+    #     if hit_pt is not None:
+    #         intercept_guesses.append((step_idx, hit_pt, t_hit))
+
+    # xf = np.array(x_filter)
 
     # # Visualizing
     # plt.figure(figsize=(10, 5))
