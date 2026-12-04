@@ -8,7 +8,7 @@ class RobotFrameTesting(Node):
         super().__init__('robot_frame_testing')
 
         self.point_pub = self.create_publisher(PointStamped, '/new_loc', 10)
-        self.timer = self.create_timer(1.0, self.publish_point)
+        self.timer = self.create_timer(10.0, self.publish_point)
         self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
         self.current_point = 0
         print('iniritalized')

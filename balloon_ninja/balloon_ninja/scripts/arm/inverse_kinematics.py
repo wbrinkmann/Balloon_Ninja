@@ -19,6 +19,9 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
 
     for iteration in range(max_iterations):
         #find current end-effector position
+        
+        q = np.asarray(q, dtype=float).flatten() # make sure it is 1d arrary not 2d
+
         T = forward_kinematics(robot, q)
         current_position = T[:3, 3]
         current_rotation = T[:3, :3]
@@ -40,7 +43,6 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
             print("target reached")
             print("iterations:", iteration)
             print("joint angles:", q)
-
             return q, True
 
         #calculate jacobian
