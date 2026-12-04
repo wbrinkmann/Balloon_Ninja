@@ -31,14 +31,14 @@ class RobotFrameTesting(Node):
         if self.current_point >= len(self.points):
             self.timer.cancel()
 
-    def main(args=None):
-        rclpy.init(args=args)
-        node = RobotFrameTesting()
-        rclpy.spin(node)
-        node.destroy_node()
-        rclpy.shutdown()
-
-    if __name__ == '__main__':
-        main()
+def main(args=None):
+    rclpy.init(args=args)
+    node = RobotFrameTesting()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+    
+if __name__ == '__main__':
+    main()
 
     
