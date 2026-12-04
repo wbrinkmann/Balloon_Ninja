@@ -32,4 +32,9 @@ def calculate_jacobian(robot, joint_angles):
         J[:3, i] = np.cross(z, end_position - p)
         J[3:, i] = z
 
+        print("Number of robot joints:", len(robot.arm_joints))
+        print("Number of joint angles:", len(joint_angles))
+        print("Number of joint axes:", len(joint_axes)) 
+        print("Robot joints:", [joint.name for joint in robot.arm_joints])
+
     return J

@@ -7,9 +7,9 @@
 import numpy as np
 
 from urdf_parser import load_robot
-from .forward_kinematics import forward_kinematics
-from .forward_kinematics import get_position
-from .forward_kinematics import get_orientation
+from forward_kinematics import forward_kinematics
+from forward_kinematics import get_position
+from forward_kinematics import get_orientation
 
 
 # Load the robot model.
@@ -20,8 +20,8 @@ robot = load_robot('/home/ellie/ros2_ws/src/Balloon_Ninja/scripts/arm/gen3_lite.
 # tester joint angles
 
 joint_angles = [
-    1.289,
-    1.058,
+    0.0,
+    0.0,
     0.0,
     0.0,
     0.0,

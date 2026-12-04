@@ -11,6 +11,7 @@ class RobotFrameTesting(Node):
         self.timer = self.create_timer(1.0, self.publish_point)
         self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
         self.current_point = 0
+        print('iniritalized')
 
     def publish_point(self):
 
@@ -25,6 +26,7 @@ class RobotFrameTesting(Node):
         point_msg.point.z = float(z)
 
         self.point_pub.publish(point_msg)
+        print('msg published')
 
         self.current_point += 1
 
@@ -37,7 +39,7 @@ def main(args=None):
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
-    
+
 if __name__ == '__main__':
     main()
 

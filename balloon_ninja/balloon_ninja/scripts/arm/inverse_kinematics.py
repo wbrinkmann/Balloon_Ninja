@@ -9,6 +9,7 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
 
     #initial joint angles
     q = np.array(initial_angles, dtype=float)
+    print(q)
     target_position = np.array(target_position, dtype=float)
     target_rotation = np.array(target_rotation, dtype=float)
 

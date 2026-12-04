@@ -42,16 +42,18 @@ class ArmNode(Node):
 
         self.get_logger().info('arm node initialized')
 
+        # checks to make sure arm has sent command and command to move has been recieved
         self.create_timer(0.1, self.control_loop)
 
 
     def joint_callback(self, msg):
         """recieves current joint angles"""
-        self.current_joint = msg.position
+        self.current_joint = [msg.position[:6]] # only first 6 to not include gripper (total is ten)
 
     def new_loc_process(self, msg):
         """processes new location point stamped"""
-        self.target_position = msg.point
+        print('new location recieved')
+        self.target_position = [msg.point.x, msg.point.y, msg.point.z]
         self.target_reached = False
 
     def pub_joint(self):
@@ -67,10 +69,11 @@ class ArmNode(Node):
         msg.points.append(point)
 
         self.command_pub.publish(msg)
+        self.get_logger().info('location published')
 
     def control_loop(self):
         """control loop - checks if arm is at the target location, if not, publishes new joint command"""
-        if not self.target_reached:
+        if not self.target_reached and self.current_joint is not None and self.target_position is not None:
             self.target_joint, self.target_reached = inverse_kinematics(self.robot_arm, self.target_position, self.target_rotation, self.current_joint)
             self.pub_joint()
 

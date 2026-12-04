@@ -86,6 +86,7 @@ def forward_kinematics(robot, joint_angles):
     joint_angles: matrix of the six joint angles
     robot: robot object with joint limiations and geometries
     """
+    # joint_angles = np.asarray(joint_angles, dtype=float).flatten() # accodring to chat idk
 
     # start at base coordinates
     T = np.eye(4)
