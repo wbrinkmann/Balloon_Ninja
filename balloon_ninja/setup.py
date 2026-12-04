@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'ballon_ninja'
+package_name = 'balloon_ninja'
 
 setup(
     name=package_name,
@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'arm = ballon_ninja.arm:main'
+            'arm = balloon_ninja.arm:main',
+            'robot_frame_testing = balloon_ninja.robot_frame_testing:main'
         ],
     },
 )
