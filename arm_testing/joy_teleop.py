@@ -20,6 +20,8 @@ class JoyArmTeleop(Node):
             'joint_4', 'joint_5', 'joint_6'
         ]
 
+        self.limits = [2.69, 2.69, 2.69, 2.59, 2.57, 2.59]  # example limits for each joint
+
         self.joint_positions = None
         self.target_positions = None
 
@@ -30,7 +32,7 @@ class JoyArmTeleop(Node):
         self.enabled = False
 
         # Movement settings
-        self.speed = 0.12
+        self.speed = 0.3
         self.max_offset = 0.35
         self.deadzone = 0.12
 
@@ -171,6 +173,10 @@ class JoyArmTeleop(Node):
 
             self.target_positions[i] = max(
                 lower, min(upper, proposed_position)
+            )
+
+            self.target_positions[i] = max(
+                -self.limits[i] + 0.1, min(self.limits[i] - 0.1, self.target_positions[i])
             )
 
         self.publish_trajectory()
