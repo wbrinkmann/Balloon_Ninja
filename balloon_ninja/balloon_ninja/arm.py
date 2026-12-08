@@ -29,6 +29,7 @@ class ArmNode(Node):
             'joint_1', 'joint_2', 'joint_3',
             'joint_4', 'joint_5', 'joint_6'
         ]
+        self.time_per_point = .05 # seconds, should eb the same as in arm_path node
 
         self.command_pub = self.create_publisher(
             JointTrajectory, '/joint_trajectory_controller/joint_trajectory', 10
@@ -37,7 +38,7 @@ class ArmNode(Node):
             JointState, '/joint_states', self.joint_callback, 10
         )
         self.new_loc_sub = self.create_subscription(
-            PointStamped, '/new_loc', self.new_loc_process, 10
+            PointStamped, '/new_arm_loc', self.new_loc_process, 10
         )
 
         self.get_logger().info('arm node initialized')
@@ -67,6 +68,8 @@ class ArmNode(Node):
 
         # append point (can technically append multiple points for the arm to follow in order)
         msg.points.append(point)
+
+        msg.time_from_start.sec = self.time_per_point
 
         self.command_pub.publish(msg)
         self.get_logger().info('location published')
