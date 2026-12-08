@@ -185,8 +185,151 @@
   </div>
 
   <div id="milestone-2" class="tab-content">
-    <h2>Milestone 2 Update</h2>
-    <p>Coming soon...</p>
+    <h1>Milestone 2</h1>
+
+  <p>
+    This is an update to our project, <strong>BalloonNinja</strong>, whose initial description and explanation can be found at the Project Proposal Tab. For this second milestone we had a few goals that we outlined in our milestone 1 update, found under the Milestone 1 Page. We will spend this space discussing what of those goals was accomplished, the current state of our project, and our next steps for the demo day on the 15th.
+  </p>
+
+  <p>Below are our goals for milestone 2, and what has been accomplished:</p>
+
+  <ul>
+    <li>
+      <strong>Goal:</strong> For OpenCV detection part of the project is creating a coordinate plane. When a balloon is detected, its world coordinates (x,y values in meters) should be stored to be used by trajectory prediction.
+      <ul>
+        <li><strong>Accomplished:</strong> The coordinate plane has been created and world coordinates for each balloon is displayed for the x and y axis. This utilizes a checkerboard to convert pixels to world coordinates.</li>
+      </ul>
+    </li>
+    <li>
+      <strong>Goal:</strong> Kalman Filter implementation
+      <ul>
+        <li><strong>Accomplished:</strong> Using the starting code from the CompRobo github we have implemented an initial Kalman filter that estimates the x location given a height of interception, as well as the time stamp.</li>
+      </ul>
+    </li>
+    <li>
+      <strong>Goal:</strong> Arm movement: create a path for poking the balloon (inverse kinematics)
+      <ul>
+        <li><strong>Accomplished:</strong> Inverse kinematics accomplished and tested in simulation, but we realized that we need two nodes - one for the arm path, and the second for the arm to send the inverse kinematics to joint angles.</li>
+      </ul>
+    </li>
+    <li>
+      <strong>Goal:</strong> Figure out how the balloon trajectory is published so that robot arm can read and know what point to move to
+      <ul>
+        <li><strong>Accomplished:</strong> We have created a system diagram that outlines how our nodes interact, which can be found below.</li>
+      </ul>
+    </li>
+  </ul>
+
+  <h2>In-detail Progress Updates and Documentation of Milestone 2</h2>
+
+  <ul>
+    <li>
+      <strong>Inverse kinematics and jacobian stuff, joint limits</strong>
+      <ul>
+        <li>We learned that we need to set joint limits in our inverse kinematics when testing code with a joy stick. To fix this, we had to put in the physical limits of the arm to prevent us from running into the limits. We also added a buffer of 0.1 radians to never let us get closer. We learned that we will need to implement the buffer and joint limits before running the inverse kinematics on the arm as when we tested without them, the arm was not moving and running into errors. A key design decision we made was to implement a Jacobian matrix. Our Jacobian takes the error between where we are and where we want to go and turns that into joint movements.</li>
+      </ul>
+    </li>
+    <li>
+      <strong>Balloon trajectory</strong> - We grappled with how to best test the implementation of the Kalman filter, and know that the true test will come during integration. The physics for the balloon trajectory is a bit abstracted as a terminal velocity for the balloon is set based on very few trials, and the balloon will likely not be inflated to the same volume each time. The simulation the way the example code for the neato was written, while useful to reference, did not help in making a simulation for this scenario as the physics would have been based on the same values as the model. Finding a true physics model online to compare it to did not seem necessary as true testing can be done once the full integrated pipeline is established, and because it was not a learning goal nor seemed pressing given the timeline of the project. Given this, it was instead decided to use a video of a falling balloon. We created a new file and copied the majority of the computer vision code into it, or called upon it, changed certain values as the camera output changed and then tested it here. As the output for x, y location and time is typically in terminal when running, overlay of the video was important so the output could be referenced. This portion of the code was written by Gemini as video overlay was not a learning goal, nor will it be used for the final, but rather as an intermediary testing step. However, it is important to note here because the video seen later in this Milestone is that output.
+    </li>
+    <li>
+      <strong>Software Architecture</strong> - We created a system diagram and detailed it below.
+    </li>
+    <li>
+      <strong>Physical test site</strong> - We created a physical site, with the robot arm mounted and checkerboard background. Next steps are to calibrate, so the robot and world frame can be transformed between each other, and to start physically testing. This set-up allows us to have consistency across trials and an image of the set-up can be found below. To allow for the camera frame to encompass the majority of the wall, we had to turn the camera 90 degrees as the camera is a wide frame. In Figure 1 the set up can be seen. 
+    </li>
+    <li>
+      <strong>Path planning</strong> - We originally did not plan for this step, but are currently looking into using cartesian path waypoints because this seems to be the easiest initial starting algorithm, given we do not have any other obstacles. And we have a balloon-free (thus obstacle-free) plane.
+    </li>
+  </ul>
+<!-- NEED TO ADD IN -->
+  <!-- <figure>
+    <img src="images/figure1_setup.jpg" alt="Physical test setup with Kinova arm and checkerboard background">
+    <figcaption>Figure 1: Physical test setup with mounted Kinova Gen3 Lite arm, checkerboard background, and camera placement.</figcaption>
+  </figure> -->
+
+  <h2>Software Architecture</h2>
+
+  <p>
+    Because we have a lot of steps in order to get to our final process and are interfacing with physical hardware that has ROS2 documentation, we decided to write our code using python and ROS. In a broad overview, we have three steps, computer vision and balloon detection, path planning, and arm interfacing. This is then split up into three nodes: <code>/balloon_tracker</code>, <code>/arm_path</code>, <code>/arm_node</code>. The full system architecture can be seen in Figure 2.
+  </p>
+
+  <figure>
+    <img src="assets/Milestone2_assets/Software_Architecture_Balloon_Ninja.png" alt="ROS2 node system architecture diagram">
+    <figcaption>Figure 2: ROS2 system architecture showing communication between <code>/balloon_tracker</code>, <code>/arm_path</code>, and <code>/arm_node</code>.</figcaption>
+  </figure>
+
+  <h3>The <code>/balloon_tracker</code> node</h3>
+  <p>
+    Outputs the topic <code>/expected_loc</code> which is a PointStamped of the point at which the balloon hits a certain y height line and the time that it should get there.
+  </p>
+
+  <h3>The <code>/arm_path</code> node</h3>
+  <p>
+    The <code>/arm_path</code> node takes in the topic <code>/expected_loc</code>, defined above, which it uses to set two positions, the <code>final_location</code> and the <code>sub_final_location</code>. Because our MVP is a poking motion, going forward, the final location is the expected balloon point while the sub-final location is the point in the same x,y but a different depth plane. This is so that we can set the arm to move to the sub-final location, wait for the balloon to actually get to that location, and then move forward to poke the balloon. The movement path for going from the initial to the sub-final and then sub-final to final location are separate, meaning if we wanted to change into a swiping motion, like fruit ninja, we could do that by figuring out a good sub-final location, likely changing based on where the arm initially is.
+  </p>
+
+  <p>
+    Once the arm’s paths are mapped, we can predict how long the path will take and send it back to the <code>/balloon_tracker</code> node through a PointStamped message, <code>/expected_time</code>. This message includes the earliest possible time that the arm gets to the poked motion, if it is fast enough, nothing happens, but if it isn’t fast enough, the arm has started to move into position, and the <code>/balloon_tracker</code> node can respond by moving the height of the balloon interception lower.
+  </p>
+
+  <p>
+    When received and processed, the arm then sends a PointStamped msg <code>/new_arm_loc</code> on a timer so that <code>/arm_node</code> can actually send the joint commands to move the arm. At the right time, the arm will start sending out the <code>poke_path</code>, which allows the arm to stand at the ready and makes it so that the arm does not have to constantly be in motion.
+  </p>
+
+  <h3>The <code>/arm_node</code></h3>
+  <p>
+    The <code>/arm_node</code> is used to send motor commands to our arm, the Kinova Gen3lite. This node makes use of the inverse kinematics code that we wrote to find the joint angles and send that to the robot. It is given a PointStamped topic msg in <code>/new_arm_loc</code> which the node runs inverse kinematics on. This returns joint angles for the arm which are then published to the arm ROS controller using the topic <code>/joint_trajectory_controller/joint_trajectory</code>. Although this includes a position, velocity, and acceleration for each joint, we are currently only utilizing the position. We think this is causing a lot of jitter, so we plan to add in a velocity, so the joint velocity is not a square wave.
+  </p>
+
+  <h2>Current Limitations</h2>
+  <p>
+    Currently our code is primarily operating separately, and only in simulation. While we have gotten the arm moving, without the code for arm path planning, we cannot test the full implementation. We have instead tested and calibrated the initial camera seen in Figure 3, tested the Kalman Filter prediction for balloon trajectory (x, y location and time stamp) via video in Figure 4, and the arm movement for inverse kinematics with Kinova simulation.
+  </p>
+
+  <figure>
+     <video controls muted playsinline>
+      <source src="assets/Milestone2_assets/Video_Calibration_Balloon_M2.html" type="video/html">
+      Your browser does not support the video tag.
+    </video>
+    <figcaption>Figure 3: Initial camera calibration and world coordinate mapping test.</figcaption>
+  </figure>
+
+  <figure>
+    <video controls muted playsinline>
+      <source src="assets/Milestone2_assets/kalman_output_with_time.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <figcaption>Figure 4: Kalman Filter trajectory prediction (x, y intercept location and impact timestamp) overlaid on falling balloon test video.</figcaption>
+  </figure>
+
+  <h2>Update on the Scope of the Project</h2>
+  <p>
+    We realized that reinforcement learning is out of scope for this project. Talking more with the teaching team, we realized we had two options for rl, for timing or for path planning. Path planning is kind of an obsolete problem to solve for us because we don’t have very many obstacles, using a normal path planning algorithm takes less compute and is sufficient. For timing of the balloon, the most efficient way to do that would be to create a sim of the balloon falling so that the arm can interact. However, this is not part of anyone’s learning goals and making a physics based sim ultimately just takes too much time.
+  </p>
+  <p>
+    Otherwise, we are on track to create a balloon poking robot (MVP) with code changeable to become a knife like object wielding a balloon ninja arm.
+  </p>
+
+  <h2>Next Steps</h2>
+  <p>
+    We have identified a few next steps for the upcoming days that will help us stay on-track for completion for demo day.
+  </p>
+  <ul>
+    <li>Arm path planning completed by Tuesday the 8th</li>
+    <li>April tag integration on robot to help with calibration of reference frames - by Wednesday the 9th</li>
+    <li>Add limits to inverse kinematics by December 8th</li>
+    <li>Figure out how to detect and avoid singularities in the inverse kinematics by December 8th</li>
+    <li>Topic <code>/expected_time</code> integrated into the kalman filter to ensure that the expected time the robot arm reaches the intercepted point is not after the intercept_time being predicted. The goal is completion by the end of December 8th.</li>
+    <li>The x, y coordinates that are returned in the <code>balloon_detector</code> file are integrated into the Kalman filter which will allow for more accurate prediction. The goal is completion by the end of December 8th.</li>
+    <li>
+      Integration of different files, functionality in ROS, and testing on physical robots.
+      <ul>
+        <li>This is the chunk of the remaining week. We assume it will take time and debugging between files to achieve this. The goal would be it functioning by Saturday mid-day which would allow ample time to complete documentation and website write-up. It would also allow us to attempt our stretch goals including multiple balloons, which CV is currently capable of detecting, but we would need to account for tracking over all.</li>
+        <li>We are currently planning a long meeting on December 9th starting at 8pm from which we will determine the steps that need to be taken during class the next day and throughout the rest of the week.</li>
+      </ul>
+    </li>
+  </ul>
   </div>
 
   <div id="about" class="tab-content">
