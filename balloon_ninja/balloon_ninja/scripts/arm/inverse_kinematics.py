@@ -8,20 +8,22 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
     """Calculate the inverse kinematics for the robot arm to reach the target position and orientation."""
 
     #initial joint angles
-    q = np.array(initial_angles, dtype=float)
+    q = np.array(initial_angles, dtype=float).flatten()
     print(q)
     target_position = np.array(target_position, dtype=float)
     target_rotation = np.array(target_rotation, dtype=float)
 
     #joint limits
-    lower_limits = np.array([joint.lower_limit for joint in robot.arm_joints])
-    upper_limits = np.array([joint.upper_limit for joint in robot.arm_joints])
+    joint_limits = np.array([2.69, 2.69, 2.69, 2.59, 2.57, 2.59]) #limits from joy_teleop.py
+
+    lower_limits = -joint_limits + 0.1
+    upper_limits = joint_limits - 0.1
+
+    q = np.clip(q, lower_limits, upper_limits) #make sure initial angles are within limits
 
     for iteration in range(max_iterations):
         #find current end-effector position
         
-        q = np.asarray(q, dtype=float).flatten() # make sure it is 1d arrary not 2d
-
         T = forward_kinematics(robot, q)
         current_position = T[:3, 3]
         current_rotation = T[:3, :3]
