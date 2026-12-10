@@ -25,7 +25,9 @@ setup(
     entry_points={
         'console_scripts': [
             'arm = balloon_ninja.arm:main',
-            'robot_frame_testing = balloon_ninja.robot_frame_testing:main'
+            'robot_frame_testing = balloon_ninja.robot_frame_testing:main',
+            'arm_path = balloon_ninja.arm_path:main',
+            'balloon_tracker = balloon_ninja.balloon_tracker:main'
         ],
     },
 )

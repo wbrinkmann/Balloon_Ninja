@@ -3,23 +3,17 @@
 # add in expected_time which comes from /arm_path to sanity check to make sure the
 # arm reaches the intercept location in time. If not, then intercept_loc needs to change
 
-import sys
-from pathlib import Path
-
-sys.path.insert(
-    0, str(Path(__file__).resolve().parent.parent)
-)  # Helps resolve path file errors
 import cv2
 import rclpy
 from rclpy.node import Node
 from rclpy.time import Time
 from geometry_msgs.msg import PointStamped
 from rclpy.duration import Duration
-from numpy import np
+import numpy as np
 
 # Import relevant files
-from main.detect_balloon import detect_balloons
-from Kalman_Filter import (
+from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
+from balloon_ninja.scripts.Kalman_Filter import (
     get_F_3d,
     get_H_3d,
     get_Q_3d,
@@ -43,7 +37,7 @@ def pixels_to_meters(u, v, w, h):
     return np.array([x_m, y_m, FIXED_DEPTH_Z])
 
 
-class BalloonNode(Node):
+class BalloonTrackerNode(Node):
     def __init__(self):
         super().__init__("balloon_tracker")
 
@@ -197,7 +191,7 @@ def main(args=None):
     Input: args(list) -- list of arguments to pass into rclpy. Default None.
     """
     rclpy.init(args=args)  # Initialize communication with ROS
-    node = BalloonNode()  # Create our Node
+    node = BalloonTrackerNode()  # Create our Node
     try:
         rclpy.spin(node)  # Run the Node until ready to shutdown
     except KeyboardInterrupt:

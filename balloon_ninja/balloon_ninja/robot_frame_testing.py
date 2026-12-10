@@ -7,9 +7,10 @@ class RobotFrameTesting(Node):
     def __init__(self):
         super().__init__('robot_frame_testing')
 
-        self.point_pub = self.create_publisher(PointStamped, '/new_loc', 10)
+        self.point_pub = self.create_publisher(PointStamped, '/intercept_loc', 10)
         self.timer = self.create_timer(10.0, self.publish_point)
-        self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
+        # self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
+        self.points = [(1.5, 1.5, 1.5), (1.5, -1.5, 1.5)]
         self.current_point = 0
         print('iniritalized')
 
