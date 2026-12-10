@@ -8,8 +8,10 @@ import rclpy
 from rclpy.node import Node
 from rclpy.time import Time
 from geometry_msgs.msg import PointStamped
+from cv_bridge import CvBridge  # For using ros and OpenCV
 from rclpy.duration import Duration
 import numpy as np
+from sensor_msgs.msg import Image
 
 # Import relevant files
 from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
@@ -38,21 +40,26 @@ def pixels_to_meters(u, v, w, h):
 
 
 class BalloonTrackerNode(Node):
-    def __init__(self):
+    def __init__(self, image_topic="/image_raw"):
         super().__init__("balloon_tracker")
+        # Had to learn the hard way that cv image and ros are not easy to use
 
         # Direct open webcam, this does not have pop-up window, but that will come from visualize_detector file
         # Select camera 0 is webcam
-        source = "/dev/video0"
-        self.camera = cv2.VideoCapture(source, cv2.CAP_V4L2)
-        # Error if video source cant be opened
-        if not self.camera.isOpened():
-            self.camera.release()
-            raise RuntimeError(f"Could not open video source: {source}")
+        # source = "/dev/video0"
+        # self.camera = cv2.VideoCapture(source, cv2.CAP_V4L2)
+        # # Error if video source cant be opened
+        # if not self.camera.isOpened():
+        #     self.camera.release()
+        #     raise RuntimeError(f"Could not open video source: {source}")
+
+        self.cv_image = None
+        self.bridge = CvBridge()
+        self.create_subscription(Image, image_topic, self.process_image, 10)
 
         # for now whacky width and height - UPDATE BASED ON MATTHEW CODE
-        self.w = int(self.camera.get(cv2.CAP_PROP_FRAME_WIDTH))
-        self.h = int(self.camera.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        self.w = None
+        self.h = None
 
         # Kalman filter state and matrices
         self.x = None
@@ -82,6 +89,12 @@ class BalloonTrackerNode(Node):
 
         self.create_timer(1.0 / 30.0, self.tracking_loop)
 
+    # From neato soccer code
+    def process_image(self, msg):
+        """Convert incoming ROS Image message to OpenCV BGR image."""
+        self.cv_image = self.bridge.imgmsg_to_cv2(msg, desired_encoding="bgr8")
+        self.h, self.w, _ = self.cv_image.shape
+
     # Store timestamp the arm can reach the strike position
     def expected_time_callback(self, msg):
         """Receive arm arrival timestamp from /arm_path via header.stamp."""
@@ -105,11 +118,12 @@ class BalloonTrackerNode(Node):
 
         # Maybe wait for this for now...
 
-        # start clock
-        ok, frame = self.camera.read()  # read next frame
-        if not ok:
+        # Check image
+        if self.cv_image is None:
             return
+        frame = self.cv_image
 
+        # Start clock
         now_ros = self.get_clock().now()
         now_sec = now_ros.nanoseconds * 1e-9
         dt = (now_sec - self.last_time) if self.last_time is not None else (1.0 / 30.0)
@@ -127,7 +141,7 @@ class BalloonTrackerNode(Node):
             d for d in detection_list if d[0][2] > 0
         ]  # if colors there which would make it a valid detection, because otherwise it will run through the filter with 0,0,0
 
-        # if vali detection then take code from the simulation and have it run through filter
+        # if valid detection then take code from the simulation and have it run through filter
 
         # need to update the below code
         if valid_detections:
@@ -143,14 +157,15 @@ class BalloonTrackerNode(Node):
                 self.x, self.P = update(x_pred, P_pred, z_meas, self.H, self.R)
             self.last_seen = now_sec
         elif self.x is not None:
-            # Coast briefly on dropout, or reset filter + strike height for next balloon
-            if (now_sec - self.last_seen) > 0.5:
+            if (
+                now_sec - self.last_seen
+            ) > 0.5:  # If the balloon not detected for less than 0.5 second, go with known values from before
                 self.x = None
                 self.P = np.diag([0.05, 0.05, 0.05, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0])
                 self.y_strike = DEFAULT_Y_STRIKE_M
                 self.arm_expected_time = None
                 return
-            else:
+            else:  # Otherwise, ignore and reset to start again for next balloon. This should happen after balloon popper, or if out of frame
                 self.x, self.P = predict(self.x, self.P, F, Q)
 
         # predict intercept
@@ -195,7 +210,7 @@ def main(args=None):
     Input: args(list) -- list of arguments to pass into rclpy. Default None.
     """
     rclpy.init(args=args)  # Initialize communication with ROS
-    node = BalloonTrackerNode()  # Create our Node
+    node = BalloonTrackerNode("/image_raw")  # Create our Node
     try:
         rclpy.spin(node)  # Run the Node until ready to shutdown
     except KeyboardInterrupt:
