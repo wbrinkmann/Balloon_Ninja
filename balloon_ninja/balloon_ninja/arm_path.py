@@ -35,7 +35,7 @@ class ArmPathNode(Node):
         )   
 
         # load robot dimensions for kinematics
-        self.robot_arm = load_robot(urdf_path)
+        self.robot = load_robot(urdf_path)
 
         self.joint_names = [
             'joint_1',
