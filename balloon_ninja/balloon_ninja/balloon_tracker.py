@@ -3,6 +3,7 @@
 # add in expected_time which comes from /arm_path to sanity check to make sure the
 # arm reaches the intercept location in time. If not, then intercept_loc needs to change
 
+import os
 import cv2
 import rclpy
 from rclpy.node import Node
@@ -12,6 +13,9 @@ from cv_bridge import CvBridge  # For using ros and OpenCV
 from rclpy.duration import Duration
 import numpy as np
 from sensor_msgs.msg import Image
+
+# From neato soccer code to help with pop-up window
+os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
 
 # Import relevant files
 from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
@@ -25,6 +29,10 @@ from balloon_ninja.scripts.Kalman_Filter import (
     update,
 )
 
+from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
+from balloon_ninja.scripts.machine_vision.visualizations import draw_balloons
+from balloon_ninja.scripts.machine_vision.coordinate_plane import pixel_to_world
+
 # NEED TO UDPATE AFTER MATTHEW CODE UPDATE
 FIXED_DEPTH_Z = 1.50
 FOCAL_LENGTH_PX = 600.0
@@ -33,10 +41,16 @@ MIN_Y_STRIKE_M = -0.80  # This is the lowest the arm can reach (safe) - UDPATE
 
 
 # THIS NEEDS TO BE UDPATED AFTER MATTHEW PUSHED CODE
-def pixels_to_meters(u, v, w, h):
-    x_m = ((u - w / 2.0) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
-    y_m = ((h / 2.0 - v) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
-    return np.array([x_m, y_m, FIXED_DEPTH_Z])
+# def pixels_to_meters(u, v, w, h):
+#     x_m = ((u - w / 2.0) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
+#     y_m = ((h / 2.0 - v) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
+#     return np.array([x_m, y_m, FIXED_DEPTH_Z])
+
+
+# Updated with the homography_H from the /main folder
+def pixels_to_meters(u, v, H):
+    x_m, y_m = pixel_to_world(u, v, H)
+    return np.array([float(x_m), float(y_m), FIXED_DEPTH_Z])
 
 
 class BalloonTrackerNode(Node):
@@ -60,6 +74,7 @@ class BalloonTrackerNode(Node):
         # for now whacky width and height - UPDATE BASED ON MATTHEW CODE
         self.w = None
         self.h = None
+        self.homography_H = None  # From checkerboard calibration
 
         # Kalman filter state and matrices
         self.x = None
@@ -84,6 +99,9 @@ class BalloonTrackerNode(Node):
         self.expected_time_sub = self.create_subscription(
             PointStamped, "/expected_time", self.expected_time_callback, 10
         )
+
+        # Create pop-up window
+        cv2.namedWindow("Balloon Tracker Live", cv2.WINDOW_NORMAL)
 
         self.get_logger().info("balloon node tracker initialized")
 
@@ -122,6 +140,7 @@ class BalloonTrackerNode(Node):
         if self.cv_image is None:
             return
         frame = self.cv_image
+        display = frame.copy()  # Draw on a copy so the original frame stays unchanged.
 
         # Start clock
         now_ros = self.get_clock().now()
@@ -137,6 +156,10 @@ class BalloonTrackerNode(Node):
 
         # import from detection list and detect balloons
         detection_list = detect_balloons(frame)
+
+        # Draw circles around the balloons in the visualizations
+        display = draw_balloons(display, detection_list, H=self.homography_H)
+
         valid_detections = [
             d for d in detection_list if d[0][2] > 0
         ]  # if colors there which would make it a valid detection, because otherwise it will run through the filter with 0,0,0
@@ -192,16 +215,32 @@ class BalloonTrackerNode(Node):
                         self.x, y_strike=self.y_strike, current_time=now_sec
                     )
                     if hit_pt is None or t_rem is None:
-                        return
+                        break
                     impact_ros_time = now_ros + Duration(seconds=float(t_rem))
 
-                self.target_position = hit_pt
-                self.impact_stamp = impact_ros_time.to_msg()
-                self.pub_target()
+                if hit_pt is not None and t_rem is not None:
+                    self.target_position = hit_pt
+                    self.impact_stamp = impact_ros_time.to_msg()
+                    self.pub_target()
+
+                    # Overlay in the pop-up window
+                    cv2.putText(
+                        display,
+                        f"Target: X={hit_pt[0]:+.2f}m Y={hit_pt[1]:+.2f}m in {t_rem:.2f}s",  # Predicted target
+                        (10, self.h - 20),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.6,
+                        (0, 0, 255),
+                        2,
+                    )
+
+        cv2.imshow("Balloon Tracker Live", display)
+        if (cv2.waitKey(1) & 0xFF) == ord("q"):
+            rclpy.shutdown()
 
     def destroy_node(self):
-        """"""
-        self.camera.release()
+        """OpenCV destroyed when node done"""
+        cv2.destroyAllWindows()
         super().destroy_node()
 
 
