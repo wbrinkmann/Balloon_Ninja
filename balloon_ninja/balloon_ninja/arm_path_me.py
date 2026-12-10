@@ -1,6 +1,8 @@
 """Node to send arm path to arm"""
 import rclpy
 from rclpy.node import Node
+import os
+from ament_index_python.packages import get_package_share_directory
 
 from geometry_msgs.msg import PointStamped
 from sensor_msgs.msg import JointState
@@ -14,8 +16,15 @@ class ArmPathNode(Node):
     def __init__(self):
         super().__init__("arm_path_node")
 
-        self.robot = load_robot('/home/ellie/ros2_ws/src/Balloon_Ninja/scripts/arm/gen3_lite.urdf') 
-        # absolute path temporary
+        package_path = get_package_share_directory('balloon_ninja')
+        urdf_path = os.path.join(
+            package_path,
+            'urdf',
+            'gen3_lite.urdf'
+        )   
+
+        # load robot dimensions for kinematics
+        self.robot_arm = load_robot(urdf_path)
 
         self.time_between_points = .05 #seconds should be tuned
         self.poking_offset = 0.2 # meters
