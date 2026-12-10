@@ -1,8 +1,8 @@
 # File for all live-view visualizations
 
 import cv2
-from main.coordinate_plane import CHECKERBOARD
-from main.coordinate_plane import *
+from machine_vision.coordinate_plane import CHECKERBOARD
+from machine_vision.coordinate_plane import *
 # Drawing balloon detections
 def draw_balloons(display, detection_list,H=None):
     """Draw balloon outlines, centers, and detection information."""
@@ -56,14 +56,21 @@ def draw_checkerboard(display, corners):
         cv2.drawChessboardCorners(display, CHECKERBOARD, corners, True)
     return display
 
-def draw_apriltag(display,corners,ids):
+def draw_apriltag(display,corners,ids,H):
     """Draw detected apriltag corners"""
-
-    if corners & ids is not None:
+    if corners and ids is not None:
         cv2.aruco.drawDetectedMarkers(display, corners, ids)
-            #for i, tag_id in enumerate(ids.flatten()):
-       #s print(f"Detected Tag ID: {tag_id} at corners: {corners[i][0]}")
-
+        if H is not None:
+            x, y = apriltag_to_world(corners,H)
+            text = f"world: {x:.3f}m, {y:.3f}m, "
+            cv2.putText(
+                        display,
+                        text,
+                        (10, 200),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5, (0, 255, 0), 2
+        )
+    
 
 
 

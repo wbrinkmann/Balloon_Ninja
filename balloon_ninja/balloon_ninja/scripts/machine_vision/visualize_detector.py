@@ -1,17 +1,17 @@
 # Script for live visualization of balloon detecting.
 # howtorun.md for run instructions
 
-from main.detect_balloon import detect_balloons
-from main.visualizations import *
-from main.coordinate_plane import *
+from machine_vision.detect_balloon import detect_balloons
+from machine_vision.visualizations import *
+from machine_vision.coordinate_plane import *
 
 import cv2
 
 def main(): 
     # video0 is computer webcam, video4 is external camera
-    source = "/dev/video4"
+    source = "/dev/video0"
     camera = cv2.VideoCapture(source,cv2.CAP_V4L2)
-    rotation = 90
+   # rotation = 90
     # Error if video source cant be opened
     if not camera.isOpened():
         camera.release()
@@ -30,7 +30,7 @@ def main():
             ok, frame = camera.read()
             if not ok: 
                 break
-            frame = cv2.rotate(frame,cv2.ROTATE_90_CLOCKWISE)
+           # frame = cv2.rotate(frame,cv2.ROTATE_90_CLOCKWISE)
             # Draw on a copy so the original frame stays unchanged.
             display = frame.copy() 
             # Detect balloons
@@ -38,7 +38,8 @@ def main():
             
             # Visualize balloon and checkerboard detections
             draw_balloons(display, detection_list,H)
-            
+            tag_corners,ids, = detect_apriltag(frame)
+            draw_apriltag(display,tag_corners,ids,H)
 
             # Display calibration status
             if H is None:
