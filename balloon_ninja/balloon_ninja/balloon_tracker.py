@@ -30,8 +30,15 @@ from balloon_ninja.scripts.Kalman_Filter import (
 )
 
 from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
-from balloon_ninja.scripts.machine_vision.visualizations import draw_balloons
-from balloon_ninja.scripts.machine_vision.coordinate_plane import pixel_to_world
+from balloon_ninja.scripts.machine_vision.visualizations import (
+    draw_balloons,
+    draw_checkerboard,
+)
+from balloon_ninja.scripts.machine_vision.coordinate_plane import (
+    calculate_homography,
+    detect_checkerboard,
+    pixel_to_world,
+)
 
 # NEED TO UDPATE AFTER MATTHEW CODE UPDATE
 FIXED_DEPTH_Z = 1.50
@@ -48,8 +55,18 @@ MIN_Y_STRIKE_M = -0.80  # This is the lowest the arm can reach (safe) - UDPATE
 
 
 # Updated with the homography_H from the /main folder
+# def pixels_to_meters(u, v, H):
+#     x_m, y_m = pixel_to_world(u, v, H)
+#     return np.array([float(x_m), float(y_m), FIXED_DEPTH_Z])
+
+
 def pixels_to_meters(u, v, H):
-    x_m, y_m = pixel_to_world(u, v, H)
+    if H is None:
+        return None
+    world_pt = pixel_to_world(u, v, H)
+    if world_pt is None:
+        return None
+    x_m, y_m = world_pt
     return np.array([float(x_m), float(y_m), FIXED_DEPTH_Z])
 
 
@@ -164,21 +181,64 @@ class BalloonTrackerNode(Node):
             d for d in detection_list if d[0][2] > 0
         ]  # if colors there which would make it a valid detection, because otherwise it will run through the filter with 0,0,0
 
+        # Require checkerboard calibration to proceed
+        if self.homography_H is None:
+            corners = detect_checkerboard(frame)
+            if corners is not None:
+                new_H = calculate_homography(corners)
+                if new_H is not None:
+                    self.homography_H = new_H
+                    self.get_logger().info("Succesful calibration")
+
+            if self.homography_H is None:
+                cv2.putText(
+                    display,
+                    "Not calibrated",
+                    (10, 30),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (0, 0, 255),
+                    2,
+                )
+        else:
+            cv2.putText(
+                display,
+                "Calibrated",
+                (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (0, 255, 0),
+                2,
+            )
+
         # if valid detection then take code from the simulation and have it run through filter
 
         # need to update the below code
         if valid_detections:
             (u, v, _), _ = max(valid_detections, key=lambda d: d[0][2])
-            z_meas = pixels_to_meters(u, v, self.w, self.h)
-            if self.x is None:
-                self.x = np.array(
-                    [z_meas[0], z_meas[1], z_meas[2], 0.0, 0.0, 0.0, 0.0, -4.0, 0.0],
-                    dtype=np.float64,
-                )
-            else:
-                x_pred, P_pred = predict(self.x, self.P, F, Q)
-                self.x, self.P = update(x_pred, P_pred, z_meas, self.H, self.R)
-            self.last_seen = now_sec
+            z_meas = pixels_to_meters(u, v, self.homography_H)
+            if (
+                z_meas is not None
+            ):  # Skip if it none, otherwise tries to run through filter
+                if self.x is None:
+                    self.x = np.array(
+                        [
+                            z_meas[0],
+                            z_meas[1],
+                            z_meas[2],
+                            0.0,
+                            0.0,
+                            0.0,
+                            0.0,
+                            -4.0,
+                            0.0,
+                        ],
+                        dtype=np.float64,
+                    )
+                else:
+                    x_pred, P_pred = predict(self.x, self.P, F, Q)
+                    self.x, self.P = update(x_pred, P_pred, z_meas, self.H, self.R)
+                self.last_seen = now_sec
         elif self.x is not None:
             if (
                 now_sec - self.last_seen
