@@ -69,7 +69,9 @@ class BalloonTrackerNode(Node):
         self.arm_expected_time = None
 
         # Publish where the balloon should be for the /arm_path to use
-        self.intended_loc_pub = self.create_publisher(PointStamped, "/intercept_loc", 10)
+        self.intended_loc_pub = self.create_publisher(
+            PointStamped, "/intercept_loc", 10
+        )
 
         # Subscribe to /expected_time from /arm_path to check if the arm will arrive in time for the default height
         self.expected_time_sub = self.create_subscription(
@@ -121,7 +123,9 @@ class BalloonTrackerNode(Node):
 
         # import from detection list and detect balloons
         detection_list = detect_balloons(frame)
-        valid_detections = [d for d in detection_list if d[0][2] > 0]
+        valid_detections = [
+            d for d in detection_list if d[0][2] > 0
+        ]  # if colors there which would make it a valid detection, because otherwise it will run through the filter with 0,0,0
 
         # if vali detection then take code from the simulation and have it run through filter
 
