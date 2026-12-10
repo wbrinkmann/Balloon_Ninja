@@ -69,7 +69,7 @@ class BalloonTrackerNode(Node):
         self.arm_expected_time = None
 
         # Publish where the balloon should be for the /arm_path to use
-        self.intended_loc_pub = self.create_publisher(PointStamped, "/intended_loc", 10)
+        self.intended_loc_pub = self.create_publisher(PointStamped, "/intercept_loc", 10)
 
         # Subscribe to /expected_time from /arm_path to check if the arm will arrive in time for the default height
         self.expected_time_sub = self.create_subscription(
