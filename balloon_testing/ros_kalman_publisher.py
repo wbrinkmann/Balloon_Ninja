@@ -1,0 +1,211 @@
+"""ROS2 publisher node for balloon tracking and intercept prediction"""
+
+# add in expected_time which comes from /arm_path to sanity check to make sure the
+# arm reaches the intercept location in time. If not, then intercept_loc needs to change
+
+import sys
+from pathlib import Path
+
+sys.path.insert(
+    0, str(Path(__file__).resolve().parent.parent)
+)  # Helps resolve path file errors
+import cv2
+import rclpy
+from rclpy.node import Node
+from rclpy.time import Time
+from geometry_msgs.msg import PointStamped
+from rclpy.duration import Duration
+from numpy import np
+
+# Import relevant files
+from main.detect_balloon import detect_balloons
+from Kalman_Filter import (
+    get_F_3d,
+    get_H_3d,
+    get_Q_3d,
+    get_R_3d,
+    predict,
+    predict_intercept,
+    update,
+)
+
+# NEED TO UDPATE AFTER MATTHEW CODE UPDATE
+FIXED_DEPTH_Z = 1.50
+FOCAL_LENGTH_PX = 600.0
+DEFAULT_Y_STRIKE_M = -0.45  # This is the height we hope it strikes at
+MIN_Y_STRIKE_M = -0.80  # This is the lowest the arm can reach (safe) - UDPATE
+
+
+# THIS NEEDS TO BE UDPATED AFTER MATTHEW PUSHED CODE
+def pixels_to_meters(u, v, w, h):
+    x_m = ((u - w / 2.0) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
+    y_m = ((h / 2.0 - v) * FIXED_DEPTH_Z) / FOCAL_LENGTH_PX
+    return np.array([x_m, y_m, FIXED_DEPTH_Z])
+
+
+class BalloonNode(Node):
+    def __init__(self):
+        super().__init__("balloon_tracker")
+
+        # Direct open webcam, this does not have pop-up window, but that will come from visualize_detector file
+        # Select camera 0 is webcam
+        source = "/dev/video0"
+        self.camera = cv2.VideoCapture(source, cv2.CAP_V4L2)
+        # Error if video source cant be opened
+        if not self.camera.isOpened():
+            self.camera.release()
+            raise RuntimeError(f"Could not open video source: {source}")
+
+        # for now whacky width and height - UPDATE BASED ON MATTHEW CODE
+        self.w = int(self.camera.get(cv2.CAP_PROP_FRAME_WIDTH))
+        self.h = int(self.camera.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+        # Kalman filter state and matrices
+        self.x = None
+        self.P = np.diag([0.05, 0.05, 0.05, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0])
+        self.H = get_H_3d()
+        self.R = get_R_3d(0.015**2, 0.03**2)
+        self.last_time = None
+        self.last_seen = None
+        self.target_position = None
+        self.impact_stamp = None
+
+        # Set the striking height, and arm_expected_time which will be based on the /arm_path
+        self.y_strike = DEFAULT_Y_STRIKE_M
+        self.arm_expected_time = None
+
+        # Publish where the balloon should be for the /arm_path to use
+        self.intended_loc_pub = self.create_publisher(PointStamped, "/intended_loc", 10)
+
+        # Subscribe to /expected_time from /arm_path to check if the arm will arrive in time for the default height
+        self.expected_time_sub = self.create_subscription(
+            PointStamped, "/expected_time", self.expected_time_callback, 10
+        )
+
+        self.get_logger().info("balloon node tracker initialized")
+
+        self.create_timer(1.0 / 30.0, self.tracking_loop)
+
+    # Store timestamp the arm can reach the strike position
+    def expected_time_callback(self, msg):
+        """Receive arm arrival timestamp from /arm_path via header.stamp."""
+        self.arm_expected_time = Time.from_msg(msg.header.stamp)
+
+    def pub_target(self):
+        """Published the predicted location and time for striking balloon."""
+        # For the ArmNode
+        pt_msg = PointStamped()
+        pt_msg.header.stamp = self.impact_stamp
+        pt_msg.header.frame_id = "base_link"
+        pt_msg.point.x = float(self.target_position[0])
+        pt_msg.point.y = float(self.target_position[1])
+        pt_msg.point.z = float(self.target_position[2])
+        self.intended_loc_pub.publish(pt_msg)
+
+        self.get_logger().info("target location published")
+
+    def tracking_loop(self):
+        """Loop to read frame, run the filter, and publish intercept."""
+
+        # Maybe wait for this for now...
+
+        # start clock
+        ok, frame = self.camera.read()  # read next frame
+        if not ok:
+            return
+
+        now_ros = self.get_clock().now()
+        now_sec = now_ros.nanoseconds * 1e-9
+        dt = (now_sec - self.last_time) if self.last_time is not None else (1.0 / 30.0)
+        if dt <= 0.0 or dt > 1.0:
+            dt = 1.0 / 30.0
+        self.last_time = now_sec
+
+        # filter matrices
+        F = get_F_3d(dt)
+        Q = get_Q_3d(dt, accel_var=2.0)
+
+        # import from detection list and detect balloons
+        detection_list = detect_balloons(frame)
+        valid_detections = [d for d in detection_list if d[0][2] > 0]
+
+        # if vali detection then take code from the simulation and have it run through filter
+
+        # need to update the below code
+        if valid_detections:
+            (u, v, _), _ = max(valid_detections, key=lambda d: d[0][2])
+            z_meas = pixels_to_meters(u, v, self.w, self.h)
+            if self.x is None:
+                self.x = np.array(
+                    [z_meas[0], z_meas[1], z_meas[2], 0.0, 0.0, 0.0, 0.0, -4.0, 0.0],
+                    dtype=np.float64,
+                )
+            else:
+                x_pred, P_pred = predict(self.x, self.P, F, Q)
+                self.x, self.P = update(x_pred, P_pred, z_meas, self.H, self.R)
+            self.last_seen = now_sec
+        elif self.x is not None:
+            # Coast briefly on dropout, or reset filter + strike height for next balloon
+            if (now_sec - self.last_seen) > 0.5:
+                self.x = None
+                self.P = np.diag([0.05, 0.05, 0.05, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0])
+                self.y_strike = DEFAULT_Y_STRIKE_M
+                self.arm_expected_time = None
+                return
+            else:
+                self.x, self.P = predict(self.x, self.P, F, Q)
+
+        # predict intercept
+        if self.x is not None:
+            hit_pt, t_rem, _, _ = predict_intercept(
+                self.x, y_strike=self.y_strike, current_time=now_sec
+            )
+
+            if hit_pt is not None and t_rem is not None:
+                impact_ros_time = now_ros + Duration(seconds=float(t_rem))
+
+                # Sanity check: if /arm_path says arm arrives AFTER balloon passes y_strike,
+                # lower y_strike so the balloon gives the arm more time to reach the target.
+                while (
+                    self.arm_expected_time is not None
+                    and impact_ros_time < self.arm_expected_time
+                    and self.y_strike > MIN_Y_STRIKE_M
+                ):
+                    self.y_strike = max(MIN_Y_STRIKE_M, self.y_strike - 0.05)
+                    self.get_logger().warn(
+                        f"Arm too slow for current height; lowering y_strike to {self.y_strike:.2f}m"
+                    )
+                    hit_pt, t_rem, _, _ = predict_intercept(
+                        self.x, y_strike=self.y_strike, current_time=now_sec
+                    )
+                    if hit_pt is None or t_rem is None:
+                        return
+                    impact_ros_time = now_ros + Duration(seconds=float(t_rem))
+
+                self.target_position = hit_pt
+                self.impact_stamp = impact_ros_time.to_msg()
+                self.pub_target()
+
+    def destroy_node(self):
+        """"""
+        self.camera.release()
+        super().destroy_node()
+
+
+def main(args=None):
+    """Initializes a node, runs it, and cleans up after termination.
+    Input: args(list) -- list of arguments to pass into rclpy. Default None.
+    """
+    rclpy.init(args=args)  # Initialize communication with ROS
+    node = BalloonNode()  # Create our Node
+    try:
+        rclpy.spin(node)  # Run the Node until ready to shutdown
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()  # cleanup
+
+
+if __name__ == "__main__":
+    main()
