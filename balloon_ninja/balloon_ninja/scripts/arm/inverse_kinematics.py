@@ -13,11 +13,13 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
     target_position = np.array(target_position, dtype=float)
     target_rotation = np.array(target_rotation, dtype=float)
 
-    #joint limits
-    joint_limits = np.array([2.69, 2.69, 2.69, 2.59, 2.57, 2.59]) #limits from joy_teleop.py
+    #joint limits from urdf
+    lower_limits = np.array([-2.69, -2.69, -2.69, -2.59, -2.57, -2.59])
+    upper_limits = np.array([ 2.69,  2.36,  2.69,  2.59,  2.57,  2.59])
 
-    lower_limits = -joint_limits + 0.1
-    upper_limits = joint_limits - 0.1
+    # Apply radian safety buffer
+    lower_limits += 0.3
+    upper_limits -= 0.3
 
     q = np.clip(q, lower_limits, upper_limits) #make sure initial angles are within limits
 
@@ -52,6 +54,19 @@ def inverse_kinematics(robot, target_position, target_rotation, initial_angles, 
 
         #weight orientation
         J_weighted = J.copy()
+
+        #check for singularity
+        singular_values = np.linalg.svd(J_weighted, compute_uv=False)
+        min_singular_value = np.min(singular_values)
+
+        print("Smallest singular value:", min_singular_value)
+        
+        singularity_threshold = 0.01 #can change later
+
+        if min_singular_value < singularity_threshold:
+            print("Warning: Robot is approaching a singularity!")
+            return q, False
+
         J_weighted[3:, :] *= orientation_weight
 
         error = np.concatenate([position_error, orientation_weight * orientation_error])
