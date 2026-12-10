@@ -62,7 +62,7 @@ Adapted from Kinova. [Their repo.](https://github.com/Kinovarobotics/ros2_kortex
         ros2 run joy joy_node
 
         # run script to communicate between nodes
-        python3 src/Balloon_Tracking/arm_testing/joy_teleop.py
+        python3 src/Balloon_Ninja/arm_testing/joy_teleop.py
 
 4. To test on real arm hardware, run in seperate terminals
 
@@ -73,7 +73,7 @@ Adapted from Kinova. [Their repo.](https://github.com/Kinovarobotics/ros2_kortex
         ros2 run joy joy_node
 
         # run script to communicate between nodes
-        python3 src/Balloon_Tracking/arm_testing/joy_teleop.py
+        python3 src/Balloon_Ninja/arm_testing/joy_teleop.py
 
 **Teleop only sends with deadman's switch. Press L1 to send messages.**
 

@@ -52,7 +52,7 @@ class ArmPathNode(Node):
 
         self.time_between_points = 0.05  # seconds
         self.poking_offset = 0.2         # meters
-        self.dist_btw = 0.02             # meters
+        self.dist_btw = 0.002             # meters
         self.position_tolerance = 0.01   # meters
 
         # --------------------------------------------------

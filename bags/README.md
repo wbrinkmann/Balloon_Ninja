@@ -1,0 +1,36 @@
+# bags
+
+## create bag file
+
+for sim:
+
+        ros2 bag record /diagnostics /joint_trajectory_controller/joint_trajectory /new_arm_loc /expected_time /intercept_loc /parameter_events /joint_states -o src/Balloon_Ninja/bags/bag-file-name
+
+for physical arm:
+
+        ros2 bag record /diagnostics /joint_trajectory_controller/joint_trajectory /new_arm_loc /expected_time /intercept_loc /parameter_events /joint_states /fault_controller/internal_fault /fault_controller/transition_event -o src/Balloon_Ninja/bags/bag-file-name
+
+    
+for physical arm: 
+
+        ros2 launch kortex_bringup gen3_lite.launch.py robot_ip:=192.168.1.10 
+
+        
+for sim: 
+
+        ros2 launch kortex_bringup gen3_lite.launch.py robot_ip:=yyy.yyy.yyy.yyy use_fake_hardware:=true
+
+
+
+## 1_sim
+12/9 - records simulation of points being sent to arm. very jittery but sim works. also starts from zero position
+
+## 2_real
+12/9 - records points being sent to arm. ends in joint fault. starting poistion = zero 
+ - might be an issue with singularities bc zeros (straight up) is a singularity.
+ - there used to be a fault. this bag file does not include a fault. but the arm also does not move. 
+
+ ## 3_real
+ ik is failing to find a valid solution?? - chat made arm node to try and solve joint faults. which i thought might be the error. 
+
+ 

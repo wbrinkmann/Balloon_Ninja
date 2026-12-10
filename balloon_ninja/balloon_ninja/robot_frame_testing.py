@@ -34,6 +34,8 @@ class RobotFrameTesting(Node):
         if self.current_point >= len(self.points):
             self.timer.cancel()
 
+            print('finished publishing')
+
 def main(args=None):
     rclpy.init(args=args)
     node = RobotFrameTesting()
