@@ -1,6 +1,8 @@
 import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import PointStamped
+from rclpy.duration import Duration
+
 
 class RobotFrameTesting(Node):
 
@@ -8,9 +10,12 @@ class RobotFrameTesting(Node):
         super().__init__('robot_frame_testing')
 
         self.point_pub = self.create_publisher(PointStamped, '/intercept_loc', 10)
-        self.timer = self.create_timer(10.0, self.publish_point)
+        self.timer = self.create_timer(1.0, self.publish_point)
         # self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
-        self.points = [(1.5, 1.5, 1.5), (1.5, -1.5, 1.5)]
+        # self.points = [(1.5, 1.5, 1.5), (1.5, -1.5, 1.5)]
+        self.points = [
+            (0.30, 0.10, 0.65),
+        ]
         self.current_point = 0
         print('iniritalized')
 
@@ -19,7 +24,9 @@ class RobotFrameTesting(Node):
         x, y, z = self.points[self.current_point]
         point_msg = PointStamped()
 
-        point_msg.header.stamp = self.get_clock().now().to_msg()
+        point_msg.header.stamp = (
+    self.get_clock().now() + Duration(seconds=20.0)
+).to_msg()          
         point_msg.header.frame_id = 'base_link'
 
         point_msg.point.x = float(x)

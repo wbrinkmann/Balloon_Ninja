@@ -48,6 +48,7 @@ setup(
             'robot_frame_testing = balloon_ninja.robot_frame_testing:main',
             'arm_path = balloon_ninja.arm_path:main',
             'balloon_tracker = balloon_ninja.balloon_tracker:main',
+            'move_arm = balloon_ninja.move_arm:main',
         ],
     },
 )

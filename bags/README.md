@@ -10,7 +10,14 @@ for physical arm:
 
         ros2 bag record /diagnostics /joint_trajectory_controller/joint_trajectory /new_arm_loc /expected_time /intercept_loc /parameter_events /joint_states /fault_controller/internal_fault /fault_controller/transition_event -o src/Balloon_Ninja/bags/bag-file-name
 
-    
+launch moveit node
+
+        ros2 launch kinova_gen3_lite_moveit_config move_group.launch.py
+
+download pymoveit2 https://github.com/AndrejOrsula/pymoveit2 
+
+        pip install pymoveit2
+
 for physical arm: 
 
         ros2 launch kortex_bringup gen3_lite.launch.py robot_ip:=192.168.1.10 
@@ -33,4 +40,5 @@ for sim:
  ## 3_real
  ik is failing to find a valid solution?? - chat made arm node to try and solve joint faults. which i thought might be the error. 
 
- 
+## 4_sim
+using moveit2 instead of our kinematics and arm scripts. seems to work okay. need to change orientation quaternion so that it doesn't always point up
