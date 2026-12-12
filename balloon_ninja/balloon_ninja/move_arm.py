@@ -35,8 +35,8 @@ class MoveArm(Node):
         self.moveit.max_velocity = 1
         self.moveit.max_acceleration = 1
 
-        # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position
-        self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position
+        # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position - gripper is vertical
+        self.orientation = [.5,.5,.5,.5] # gripper is horizontal
 
         self.poking_offset = 0.1 # meters
         self.timing_margin = 200_000 #0.2 seconds

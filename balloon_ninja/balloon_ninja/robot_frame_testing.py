@@ -17,7 +17,7 @@ class RobotFrameTesting(Node):
         #     (0.30, 0.10, 0.65),
         # ]
         self.points = [
-                    (0.30, 0.30, 0),
+                    (0.30, 0.10, 0.65),
                 ]
         self.current_point = 0
         print('iniritalized')

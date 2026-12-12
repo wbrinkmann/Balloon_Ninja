@@ -36,6 +36,7 @@ setup(
             "balloon_tracker_integrated = balloon_ninja.balloon_tracker_integrated:main",
             "camera = balloon_ninja.camera:main",
             "move_arm = balloon_ninja.move_arm:main",
+            "calibration = balloon_ninja.calibration:main"
         ],
     },
 )

@@ -26,14 +26,11 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import (
 # Points to send the arm to (x, y, z) in base_link
 # x stays fixed so the tag stays in one plane.
 ARM_POINTS = [
-    (0.40, -0.20, 0.25),
-    (0.40, 0.00, 0.25),
-    (0.40, 0.20, 0.25),
-    (0.40, -0.20, 0.45),
-    (0.40, 0.00, 0.45),
-    (0.40, 0.20, 0.45),
+    (0.30, 0.10, 0.65),
+    (0.30, 0.20, 0.65),
+    (0.40, 0.30, 0.25),
 ]
-MOVE_TIME = 4.0  # seconds to wait for the arm to reach each point
+MOVE_TIME = 20.0  # seconds to wait for the arm to reach each point
 SAVE_PATH = "arm_calibration.npy"
  
  
