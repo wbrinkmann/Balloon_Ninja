@@ -28,7 +28,6 @@ setup(
         "test": ["pytest"],
     },
     entry_points={
-<<<<<<< HEAD
         "console_scripts": [
             "arm = balloon_ninja.arm:main",
             "robot_frame_testing = balloon_ninja.robot_frame_testing:main",
@@ -36,14 +35,7 @@ setup(
             "balloon_tracker = balloon_ninja.balloon_tracker:main",
             "balloon_tracker_integrated = balloon_ninja.balloon_tracker_integrated:main",
             "camera = balloon_ninja.camera:main",
-=======
-        'console_scripts': [
-            'arm = balloon_ninja.arm:main',
-            'robot_frame_testing = balloon_ninja.robot_frame_testing:main',
-            'arm_path = balloon_ninja.arm_path:main',
-            'balloon_tracker = balloon_ninja.balloon_tracker:main',
-            'move_arm = balloon_ninja.move_arm:main',
->>>>>>> refs/remotes/origin/main
+            "move_arm = balloon_ninja.move_arm:main",
         ],
     },
 )

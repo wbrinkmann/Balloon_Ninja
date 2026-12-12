@@ -35,9 +35,10 @@ class MoveArm(Node):
         self.moveit.max_velocity = 1
         self.moveit.max_acceleration = 1
 
-        self.orientation = [0,0,0,0] # quaternion of the poker position
+        # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position
+        self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position
 
-        self.poking_offset = 0.02 # meters
+        self.poking_offset = 0.1 # meters
         self.timing_margin = 200_000 #0.2 seconds
 
         self.final_location = None
@@ -86,10 +87,10 @@ class MoveArm(Node):
         q = current.pose.orientation
 
         self.current_pose = [p.x, p.y, p.z]
-        self.orientation = [q.x, q.y, q.z, q.w] # should be changed - but initial one is not valid
+        # self.orientation = [q.x, q.y, q.z, q.w] # should be changed - but initial one is not valid
 
         self.final_location = [msg.point.x, msg.point.y, msg.point.z]
-        self.sub_final_location = [msg.point.x, msg.point.y, msg.point.z - self.poking_offset]
+        self.sub_final_location = [msg.point.x- self.poking_offset, msg.point.y, msg.point.z]
         self.intercept_time = msg.header.stamp.sec*1_000_000_000 + msg.header.stamp.nanosec 
         self.sub_final_reached = False
         self.poked = False  

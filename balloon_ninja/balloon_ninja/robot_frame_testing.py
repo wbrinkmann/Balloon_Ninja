@@ -13,9 +13,12 @@ class RobotFrameTesting(Node):
         self.timer = self.create_timer(1.0, self.publish_point)
         # self.points = [(0.5, 0.5, 0.5), (0.5, -0.5, 0.5)]
         # self.points = [(1.5, 1.5, 1.5), (1.5, -1.5, 1.5)]
+        # self.points = [
+        #     (0.30, 0.10, 0.65),
+        # ]
         self.points = [
-            (0.30, 0.10, 0.65),
-        ]
+                    (0.30, 0.30, 0),
+                ]
         self.current_point = 0
         print('iniritalized')
 
