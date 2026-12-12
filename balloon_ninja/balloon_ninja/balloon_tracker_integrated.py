@@ -46,7 +46,7 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
 # Assumption in FIXED_ARM_X is that balloon blown up has a diameter large enough where this being fixed doesn't make a huge difference
 FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
 # FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
-DEFAULT_Y_STRIKE_M = 0.35  # Need to update after calibrated set-up and verfifying how low the arm can reach
+DEFAULT_Y_STRIKE_M = 0.75  # Need to update after calibrated set-up and verfifying how low the arm can reach
 MIN_Y_STRIKE_M = 0.20  # The lowest the arm can reasonably go
 
 KALMAN_ACCEL_VAR = 3.5  # This is a constant for the Kalman filter
@@ -171,7 +171,8 @@ class BalloonTrackerNode(Node):
         )
 
         # Open V4L2 camera capture
-        self.cap = self.open_camera()
+        self.cap = None
+        # self.cap = self.open_camera() #- opens when transformation matrix is received.
 
         # Threading because previously had lag and decided to try and decouple the UI from intercept_loc, which is likely good practice either way
 
@@ -220,12 +221,14 @@ class BalloonTrackerNode(Node):
         Returns:
             _type_: _description_
         """
-        # only open camera after camera in calibration node closes (can't have both at same time)
-        if self.homography_H is None or self.arm_H2 is None:
-            self.get_logger().info(
-                "Waiting for /transformation_matrix before opening camera"
-            )
-            return None
+        # # only open camera after camera in calibration node closes (can't have both at same time)
+        # if self.homography_H is None or self.arm_H2 is None:
+        #     self.get_logger().info(
+        #         "Waiting for /transformation_matrix before opening camera"
+        #     )
+        #     return None
+
+        time.sleep(1)  # Brief pause before camera opens so calibration camera closes
 
         # source the camera and capture
         # some code taken from original visualize_detectory.py code

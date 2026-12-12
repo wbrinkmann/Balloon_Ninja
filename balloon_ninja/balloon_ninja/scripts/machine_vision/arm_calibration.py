@@ -11,13 +11,30 @@ def detect_apriltag(frame):
     Returns: 
         Array for corners and array for ids of april tags
     """
+    if frame is None or frame.size == 0:
+        return None, None
+
     # Configure apriltag dictionary and detector
     aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
-    parameters = cv2.aruco.DetectorParameters_create()
-    # Find corners of apriltag
-    corners, ids, rejected = cv2.aruco.detectMarkers(
-        frame, aruco_dict, parameters=parameters
-    )
+
+    # check which version of OpenCV because the functionality is different
+    if hasattr(cv2.aruco, "ArucoDetector"):
+        # Modern API, including OpenCV 5.0
+        parameters = cv2.aruco.DetectorParameters()
+        detector = cv2.aruco.ArucoDetector(aruco_dict, parameters)
+
+        # Find corners of apriltag
+        corners, ids, rejected = detector.detectMarkers(frame)
+
+    else:
+        # Older API, including OpenCV 4.6
+        parameters = cv2.aruco.DetectorParameters_create()
+
+        # Find corners of apriltag
+        corners, ids, rejected = cv2.aruco.detectMarkers(
+            frame, aruco_dict, parameters=parameters,
+        )
+
     return corners, ids
 
 # To get H for pixel to world, refer to coordinate_plane.py's calculate_homography function
@@ -132,5 +149,5 @@ def world_to_arm(world_x, world_y, H2):
     arm = cv2.perspectiveTransform(world, H2_inverse)
     # Arm coordinates
     arm_x, arm_y = arm[0, 0]
-    # Return arm points as floats rounded to nearest tenth
-    return round(arm_x,1), round(arm_y,1)
+    # Return arm points as floats not rounded
+    return float(arm_x), float(arm_y)

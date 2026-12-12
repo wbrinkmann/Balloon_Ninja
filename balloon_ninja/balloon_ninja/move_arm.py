@@ -38,7 +38,7 @@ class MoveArm(Node):
         # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position - gripper is vertical
         self.orientation = [.5,.5,.5,.5] # gripper is horizontal
 
-        self.poking_offset = 0.1 # meters
+        self.poking_offset = 0.15 # meters
         self.timing_margin = 200_000 #0.2 seconds
 
         self.final_location = None
