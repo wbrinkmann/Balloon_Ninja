@@ -207,6 +207,9 @@ class BalloonTrackerNode(Node):
             self.homography_H = arr[:9].reshape(3, 3)
             self.arm_H2 = arr[9:18].reshape(3, 3)
             self.get_logger().info("Received H and H2 from /transformation_matrix")
+            # now open the camera
+            if self.cap is None:
+                self.cap = self.open_camera()
 
     def open_camera(self):
         """_summary_
@@ -217,6 +220,13 @@ class BalloonTrackerNode(Node):
         Returns:
             _type_: _description_
         """
+        # only open camera after camera in calibration node closes (can't have both at same time)
+        if self.homography_H is None or self.arm_H2 is None:
+            self.get_logger().info(
+                "Waiting for /transformation_matrix before opening camera"
+            )
+            return None
+
         # source the camera and capture
         # some code taken from original visualize_detectory.py code
 
