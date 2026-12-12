@@ -1,14 +1,15 @@
 # Script for live visualization of balloon detecting.
 # howtorun.md for run instructions
 
-from machine_vision.detect_balloon import detect_balloons
-from machine_vision.visualizations import *
-from machine_vision.coordinate_plane import *
-
+from .detect_balloon import detect_balloons
+from .visualizations import *
+from .coordinate_plane import *
+from .arm_calibration import *
 import cv2
 
 def main(): 
     # video0 is computer webcam, video4 is external camera
+    tag_coordinate_list = []
     source = "/dev/video0"
     camera = cv2.VideoCapture(source,cv2.CAP_V4L2)
    # rotation = 90
@@ -30,7 +31,7 @@ def main():
             ok, frame = camera.read()
             if not ok: 
                 break
-           # frame = cv2.rotate(frame,cv2.ROTATE_90_CLOCKWISE)
+            #frame = cv2.rotate(frame,cv2.ROTATE_90_CLOCKWISE)
             # Draw on a copy so the original frame stays unchanged.
             display = frame.copy() 
             # Detect balloons
@@ -92,6 +93,9 @@ def main():
                 H = None
                 corners = None
                 print("Calibration reset ")
+            if key == ord("t"):
+                store_tag_position(tag_corners,H,tag_coordinate_list)
+
              # q: quit
             if key == ord("q"):
                 break
