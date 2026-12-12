@@ -3,7 +3,7 @@
 import cv2
 from .coordinate_plane import CHECKERBOARD
 from .coordinate_plane import *
-
+from .arm_calibration import *
 
 # Drawing balloon detections
 def draw_balloons(display, detection_list, H=None):
@@ -74,6 +74,7 @@ def draw_apriltag(display, corners, ids, H):
             cv2.putText(
                 display, text, (10, 200), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2
             )
+    return display
 
 
 def draw_text(display, text, pos, color=(0, 255, 0)):

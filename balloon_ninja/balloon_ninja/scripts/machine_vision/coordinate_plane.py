@@ -85,25 +85,5 @@ def world_to_pixel(x, y, H):
     # Return coordinates as integers
     return int(round(u)), int(round(v))
 
-# ------------------------ APRILTAG LOCALIZATION ITEMS ----------------------------------------------------------
-def detect_apriltag(frame):
-    """ Detect the corners of an april tag in pixels"""
-    # Configure apriltag dictionary and detector
-    aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
-    parameters = cv2.aruco.DetectorParameters_create()
-    # Find corners of apriltag
-    corners, ids, rejected = cv2.aruco.detectMarkers(
-        frame, aruco_dict, parameters=parameters
-    )
-    return corners, ids
 
-def apriltag_to_world(corners,H):
-    """Convert apriltag corner pixels to world coordinates"""
-    tag_corners = corners[0].reshape(4, 2)
-    # Find center location of tag
-    center_x, center_y = tag_corners.mean(axis=0)
-    # Pixel to world for x,y
-    if H is not None:
-        x,y = pixel_to_world(center_x,center_y,H)
-    return x,y
 
