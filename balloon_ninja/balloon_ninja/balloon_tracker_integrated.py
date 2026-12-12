@@ -2,7 +2,6 @@
 
 # TO RUN IN TERMINAL: QT_QPA_PLATFORM=xcb ros2 run balloon_ninja balloon_tracker_integrated --ros-args -p exposure:=20
 
-from datetime import datetime
 import os
 import subprocess
 import threading
@@ -15,9 +14,12 @@ from rclpy.duration import Duration
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.time import Time
+from std_msgs.msg import Float64MultiArray
 
 # To help for the camera stuff
 os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
+
+# Update for it to output in the robot frame and not the world frame from the calibration script
 
 # Functions needed from other scripts
 from balloon_ninja.scripts.Kalman_Filter import (
@@ -36,39 +38,36 @@ from balloon_ninja.scripts.machine_vision.coordinate_plane import (
 )
 from balloon_ninja.scripts.machine_vision.detect_balloon import detect_balloons
 from balloon_ninja.scripts.machine_vision.visualizations import draw_balloons
+from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
+
+# Anything that is a distance, unless otherwise specified is in meters
 
 # Constants for the interception
-FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up
-DEFAULT_Y_STRIKE_M = (
-    -0.45
-)  # Need to update after calibrated set-up and verfifying how low the arm can reach
-MIN_Y_STRIKE_M = -0.80  # The lowest the arm can reasonably go
+# Assumption in FIXED_ARM_X is that balloon blown up has a diameter large enough where this being fixed doesn't make a huge difference
+FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
+# FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
+DEFAULT_Y_STRIKE_M = 0.35  # Need to update after calibrated set-up and verfifying how low the arm can reach
+MIN_Y_STRIKE_M = 0.20  # The lowest the arm can reasonably go
 
 KALMAN_ACCEL_VAR = 3.5  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 4
+CALIB_PATH = os.path.expanduser("~/arm_calibration.npz")  # from calibration node
 
 
-# Need to get pixels to be in meters - in coordinate.py have the basis for this
-def pixels_to_meters(u, v, H):
-    """_summary_
-
-    Args:
-        u (_type_): _description_
-        v (_type_): _description_
-        H (_type_): _description_
-
-    Returns:
-        _type_: _description_
-    """
-    if H is None:
+# Pixels to robot frame in meters, previously had this in just world
+def pixels_to_robot_frame_meters(u, v, H, H2):
+    if H is None or H2 is None:
         return None
-    world_pt = pixel_to_world(
-        u, v, H
-    )  # World point, but this doesn't include Z which needed for other calcs
+    world_pt = pixel_to_world(u, v, H)
     if world_pt is None:
         return None
-    x_m, y_m = world_pt
-    return np.array([float(x_m), float(y_m), FIXED_DEPTH_Z])
+    arm_pt = world_to_arm(world_pt[0], world_pt[1], H2)
+    if arm_pt is None:
+        return None
+    arm_y, arm_z = (
+        arm_pt  # still not sure if the logic for x is sound - this is from arm_calibration.py
+    )
+    return np.array([float(arm_y), float(arm_z), FIXED_ARM_X])
 
 
 class BalloonTrackerNode(Node):
@@ -80,6 +79,8 @@ class BalloonTrackerNode(Node):
 
     def __init__(self):
         super().__init__("balloon_tracker_integrated")
+
+        # Can honestly clean this up because we're just using one set-up
 
         # Camera & runtime parameters
         # This is what used to be defined in terminal, or in the Camera node
@@ -121,6 +122,17 @@ class BalloonTrackerNode(Node):
         self.w = None
         self.h = None
         self.homography_H = None
+        self.arm_H2 = None  # for arm
+
+        # If the calibration node finshes before the transofrmation matrix reaches this node
+        # then load from saved path
+        # This is really just a redundancy
+        if os.path.exists(CALIB_PATH):
+            data = np.load(CALIB_PATH)
+            if "H" in data and "H2" in data:
+                self.homography_H = data["H"]
+                self.arm_H2 = data["H2"]
+                self.get_logger().info(f"Loaded H and H2 from {CALIB_PATH}")
 
         # Kalman filter state and matrices, defining variables needed for it
         self.x = None
@@ -153,6 +165,11 @@ class BalloonTrackerNode(Node):
             PointStamped, "/expected_time", self.expected_time_callback, 10
         )
 
+        # Subscribe to the calibration node
+        self.matrix_sub = self.create_subscription(
+            Float64MultiArray, "/transformation_matrix", self.matrix_callback, 10
+        )
+
         # Open V4L2 camera capture
         self.cap = self.open_camera()
 
@@ -177,6 +194,19 @@ class BalloonTrackerNode(Node):
             f"BalloonTrackerIntegrated started on {self.device} ({self.width}x{self.height} @ {self.fps:.0f}Hz, "
             f"exp={self.exposure}, rotate_90={self.rotate_90})"
         )
+
+    def matrix_callback(self, msg):
+        """_summary_
+
+        Args:
+            msg (_type_): _description_
+        """
+        if len(msg.data) >= 18:  # from the transformation matrix message
+            arr = np.asarray(msg.data, dtype=np.float64)
+            # Need to reshape the data to be usabel
+            self.homography_H = arr[:9].reshape(3, 3)
+            self.arm_H2 = arr[9:18].reshape(3, 3)
+            self.get_logger().info("Received H and H2 from /transformation_matrix")
 
     def open_camera(self):
         """_summary_
@@ -275,15 +305,21 @@ class BalloonTrackerNode(Node):
 
     # Publish the predicted intercept point
     def pub_target(self):
+        """_summary_"""
         pt_msg = PointStamped()  # Where info from
         pt_msg.header.stamp = (
             self.impact_stamp
         )  # Time update - wll need to manually calculate time
-        pt_msg.header.frame_id = "base_link"  # for arm?
-        # Positions
-        pt_msg.point.x = float(self.target_position[0])
-        pt_msg.point.y = float(self.target_position[1])
-        pt_msg.point.z = float(self.target_position[2])
+        pt_msg.header.frame_id = "base_link"  # for arm
+        # Positions - OLD
+        # pt_msg.point.x = float(self.target_position[0])
+        # pt_msg.point.y = float(self.target_position[1])
+        # pt_msg.point.z = float(self.target_position[2])
+
+        # Again, need to double check the x logic for the arm
+        pt_msg.point.x = float(self.target_position[2])  # FIXED_ARM_Z
+        pt_msg.point.y = float(self.target_position[0])  # arm_y
+        pt_msg.point.z = float(self.target_position[1])  # arm_z
         self.intended_loc_pub.publish(pt_msg)
 
     # Now tie everything in together - the camera capture, filter, and prediciton
@@ -330,23 +366,7 @@ class BalloonTrackerNode(Node):
             F = get_F_3d(dt)
             Q = get_Q_3d(dt, accel_var=KALMAN_ACCEL_VAR)
 
-            # UPDATEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEeeee
-
-            # Check that it is actually calibrated (homography value)
-            if self.homography_H is None and (
-                self.frame_idx % 5 == 0
-            ):  # every 5th frame
-                print("Not calibrated")
-                # Keep going until calibrated
-                corners = detect_checkerboard(frame)
-                if corners is not None:
-                    new_H = calculate_homography(corners)
-                    if new_H is not None:
-                        self.homography_H = new_H
-                        self.get_logger().info("Calibrated")
-            else:
-                print("Calibrated")
-                self.get_logger().info("Calibrated")
+            # Homography now comes from other scripts
 
             # detected balloons
             detection_list = detect_balloons(frame)
@@ -362,7 +382,9 @@ class BalloonTrackerNode(Node):
             # Right now only doing one balloon, so doing the 'best' valid detection (need it in meters and then storing in z_meas)
             if valid_detections:
                 (u, v, _), _ = max(valid_detections, key=lambda d: d[0][2])
-                z_meas = pixels_to_meters(u, v, self.homography_H)
+                z_meas = pixels_to_robot_frame_meters(
+                    u, v, self.homography_H, self.arm_H2
+                )
             # Now the actual Filter implementation, update and publishing
             if z_meas is not None:
                 if self.x is None:
@@ -435,7 +457,7 @@ class BalloonTrackerNode(Node):
                         if self.show_ui:
                             cv2.putText(
                                 display,
-                                f"Target: X={hit_pt[0]:+.2f}m Y={hit_pt[1]:+.2f}m in {t_rem:.2f}s",
+                                f"Target: X={hit_pt[2]:+.2f}m Y={hit_pt[0]:+.2f}m Z={hit_pt[1]:+.2f}m in {t_rem:.2f}s",
                                 (10, self.h - 20),
                                 cv2.FONT_HERSHEY_SIMPLEX,
                                 0.6,
@@ -444,10 +466,11 @@ class BalloonTrackerNode(Node):
                             )
 
             if self.show_ui:
-                cal_str = (
-                    "Calibrated" if self.homography_H is not None else "Not calibrated"
+                is_calibrated = (
+                    self.homography_H is not None and self.arm_H2 is not None
                 )
-                color = (0, 255, 0) if self.homography_H is not None else (0, 0, 255)
+                cal_str = "Calibrated" if is_calibrated else "Not calibrated"
+                color = (0, 255, 0) if is_calibrated else (0, 0, 255)
                 cv2.putText(
                     display,
                     f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",

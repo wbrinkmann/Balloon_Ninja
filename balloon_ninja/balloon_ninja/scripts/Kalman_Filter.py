@@ -31,7 +31,7 @@ def update(x, P, z, H, R):
 # This is where the code starts to vary from the starter code. For the balloon scenario we are operating in 3D.
 # While we are abstracting to a 2D plane, we have to account for position, velocity, and acceleration. As a result
 # we have the input x and y of the balloon from the machine vision portion of this project, and z will be kept constant
-# as we will release the balloon from the same horizontal (depth) distance from the robot arm.
+# as we will release the balloon from the same horizontal plane (y) distance.
 
 
 def get_F_3d(dt):
@@ -42,11 +42,11 @@ def get_F_3d(dt):
       v_new = v + a*dt
       a_new = a
 
-    Input:
-        dt
+    Args:
+        dt (_type_): _description_
 
-    Return:
-        F
+    Returns:
+        F: _description_
     """
     F = np.eye(9)  # empty initial matrix
     for i in range(3):
