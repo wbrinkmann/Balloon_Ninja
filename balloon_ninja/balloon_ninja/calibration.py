@@ -29,8 +29,13 @@ ARM_POINTS = [
     (0.30, 0.10, 0.65),
     (0.30, 0.20, 0.65),
     (0.40, 0.30, 0.25),
+    (0.50, 0.20, 0.25),
+    (0.30, 0.15, 0.75),
+    (0.40, 0.20, 0.55),
+    (0.40, 0.30, 0.65),
+    (0.50, 0.20, 0.25),
 ]
-MOVE_TIME = 20.0  # seconds to wait for the arm to reach each point
+MOVE_TIME = 10.0  # seconds to wait for the arm to reach each point
 SAVE_PATH = "arm_calibration.npy"
  
  
@@ -72,6 +77,7 @@ class CalibrationNode(Node):
         msg.point.x, msg.point.y, msg.point.z = x, y, z
         self.point_pub.publish(msg)
         self.get_logger().info(f"Sent arm to ({x:.2f}, {y:.2f}, {z:.2f})")
+        print(f"Sent arm to ({x:.2f}, {y:.2f}, {z:.2f})")
  
     def run(self):
         #checkerboard to pixel to world
