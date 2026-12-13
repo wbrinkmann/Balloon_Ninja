@@ -15,6 +15,7 @@ from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.time import Time
 from std_msgs.msg import Float64MultiArray
+from pathlib import Path
 
 # To help for the camera stuff
 os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
@@ -51,7 +52,7 @@ MIN_Y_STRIKE_M = 0.20  # The lowest the arm can reasonably go
 
 KALMAN_ACCEL_VAR = 3.5  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 4
-CALIB_PATH = os.path.expanduser("~/arm_calibration.npz")  # from calibration node
+CALIB_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
 
 
 # Pixels to robot frame in meters, previously had this in just world
