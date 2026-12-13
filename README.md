@@ -29,3 +29,15 @@ run nodes
 tester to send coordinates
 
         ros2 run balloon_ninja robot_frame_testing
+
+Command Line Gripper Control
+
+        # Open gripper
+        ros2 action send_goal /gen3_lite_2f_gripper_controller/gripper_cmd \
+        control_msgs/action/GripperCommand \
+        "{command:{position: 0.0, max_effort: 100.0}}"
+
+        # Close gripper
+        ros2 action send_goal /gen3_lite_2f_gripper_controller/gripper_cmd \
+        control_msgs/action/GripperCommand \
+        "{command:{position: 0.8, max_effort: 100.0}}"                                                                      
