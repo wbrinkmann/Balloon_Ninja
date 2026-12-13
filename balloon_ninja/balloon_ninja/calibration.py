@@ -10,6 +10,7 @@ from geometry_msgs.msg import PointStamped
 from rclpy.duration import Duration
 from rclpy.node import Node
 from std_msgs.msg import Float64MultiArray  # for transformation matrix
+from pathlib import Path
 
 # To help for the camera stuff
 os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
@@ -27,20 +28,24 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import (
 
 # Points to send the arm to (x, y, z) in base_link
 # x stays fixed so the tag stays in one plane.
+
+depth = .35
+
+# z is vertical direction
+# y is horizontal direction
 ARM_POINTS = [
-    (0.30, 0.10, 0.65),
-    (0.30, 0.20, 0.65),
-    (0.40, 0.30, 0.25),
-    (0.50, 0.20, 0.25),
-    (0.30, 0.15, 0.75),
-    (0.40, 0.20, 0.55),
-    (0.40, 0.30, 0.65),
-    (0.50, 0.20, 0.25),
+    (depth, 0.10, 0.55),
+    (depth, 0.20, 0.55),
+    (depth, 0.30, 0.55),
+    (depth, -0.10, 0.55),
+    # (0.30, -0.20, 0.65),
+    # (0.30, -0.30, 0.65),
+    (depth, 0.10, 0.45),
+    (depth, -0.10, 0.45),
 ]
 MOVE_TIME = 10.0  # seconds to wait for the arm to reach each point
-SAVE_PATH = os.path.expanduser(
-    "~arm_calibration.npz"
-)  # back-up, however likely no longer need this now that publishing
+SAVE_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
+ # back-up, however likely no longer need this now that publishing
 
 
 class CalibrationNode(Node):
@@ -56,6 +61,10 @@ class CalibrationNode(Node):
         self.exposure = 20
         self.rotate_90 = True
         self.cap = BalloonTrackerNode.open_camera(self)
+
+        self.start_x = .1
+        self.start_y = .2
+        self.start_z = .3
 
     def read_frame(self):
         """Get a frame (grab a few first so it isn't an old buffered one)"""
@@ -119,7 +128,7 @@ class CalibrationNode(Node):
 
         # arm to world
         H2 = calculate_arm_homography(arm_points, tag_coordinates)
-        np.save(SAVE_PATH, H=H, H2=H2)
+        np.savez(SAVE_PATH, H=H, H2=H2)
         msg = Float64MultiArray()
         # actually make into message
         msg.data = np.concatenate([H.flatten(), H2.flatten()]).astype(float).tolist()
@@ -128,6 +137,7 @@ class CalibrationNode(Node):
         self.get_logger().info(
             f"Published /transformation_matrix once and saved H2 to {SAVE_PATH}"
         )
+        self.send_point(self.start_x, self.start_y, self.start_z)
 
 
 def main(args=None):
@@ -136,11 +146,16 @@ def main(args=None):
     time.sleep(1.0)  # give the publisher time to connect to arm_path
     try:
         node.run()
+
+    except KeyboardInterrupt:
+        pass
+
     finally:
         node.cap.release()
         cv2.destroyAllWindows()
         node.destroy_node()
-        rclpy.shutdown()
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == "__main__":
