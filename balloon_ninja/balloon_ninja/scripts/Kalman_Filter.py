@@ -351,10 +351,10 @@ if __name__ == "__main__":
             z0[1],
             z0[2],  # Initial [px, py, pz] from first frame
             0.0,
-            0.0,
+            -0.7, #Close to the termianl velocity
             0.0,  # Initial [vx, vy, vz] guess
             0.0,
-            -4.0,  # Initial acceleration
+            0.0,  # Initial acceleration, now at 0 once ti reaches the terminal velocity
             0.0,
         ]
     )

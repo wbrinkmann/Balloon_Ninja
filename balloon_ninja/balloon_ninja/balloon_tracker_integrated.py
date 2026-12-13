@@ -47,10 +47,10 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
 # Assumption in FIXED_ARM_X is that balloon blown up has a diameter large enough where this being fixed doesn't make a huge difference
 FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
 # FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
-DEFAULT_Y_STRIKE_M = 0.52  # Need to update after calibrated set-up and verfifying how low the arm can reach
-MIN_Y_STRIKE_M = 0.25  # The lowest strike plane
+DEFAULT_Y_STRIKE_M = 0.30  # Need to update after calibrated set-up and verfifying how low the arm can reach
+MIN_Y_STRIKE_M = 0.10  # The lowest strike plane
 
-KALMAN_ACCEL_VAR = 3.5  # This is a constant for the Kalman filter
+KALMAN_ACCEL_VAR = 0.7  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 2
 CALIB_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
 
@@ -119,6 +119,8 @@ class BalloonTrackerNode(Node):
         self.frame_idx = 0  # which frame in
         self.running = True
 
+        self.extra_time = 10 # seconds, added time to stamp to try and give arm enough time
+
         # For balloon purposes
         self.w = None
         self.h = None
@@ -172,8 +174,14 @@ class BalloonTrackerNode(Node):
             Float64MultiArray, "/transformation_matrix", self.matrix_callback, 10
         )
 
+        wait = False
+        if wait:
+            self.cap = None
+        else:
+            self.cap = self.open_camera()
+            print('camera opened')
+
         # Open V4L2 camera capture
-        self.cap = None
         # self.cap = self.open_camera() #- opens when transformation matrix is received.
 
         # Threading because previously had lag and decided to try and decouple the UI from intercept_loc, which is likely good practice either way
@@ -325,9 +333,12 @@ class BalloonTrackerNode(Node):
     def pub_target(self):
         """_summary_"""
         pt_msg = PointStamped()  # Where info from
+        # pt_msg.header.stamp = (
+        #     self.impact_stamp + Duration(seconds=self.extra_time)
+        #     ).to_msg() # Time update - wll need to manually calculate time
         pt_msg.header.stamp = (
-            self.impact_stamp
-        )  # Time update - wll need to manually calculate time
+            Time.from_msg(self.impact_stamp) + Duration(seconds=self.extra_time)
+        ).to_msg()
         pt_msg.header.frame_id = "base_link"  # for arm
         # Positions - OLD
         # pt_msg.point.x = float(self.target_position[0])

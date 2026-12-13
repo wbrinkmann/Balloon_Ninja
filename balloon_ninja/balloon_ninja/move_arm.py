@@ -38,7 +38,7 @@ class MoveArm(Node):
         # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position - gripper is vertical
         self.orientation = [.5,.5,.5,.5] # gripper is horizontal
 
-        self.poking_offset = 0.15 # meters
+        self.poking_offset = 0.3 # meters
         self.timing_margin = 200_000 #0.2 seconds
 
         self.final_location = None
@@ -51,6 +51,8 @@ class MoveArm(Node):
         self.time_at_ready = None
         self.time_at_poked = None
         self.current_pose = None
+
+        self.calibration = True
 
         self.target_reached = True
         self.reachable = False
@@ -124,6 +126,13 @@ class MoveArm(Node):
         self.sub_final_reached = False
         self.poked = False
 
+        if msg.header.frame_id == 'calibration':
+            self.calibration = True
+            print('yes calibration point')
+        else:
+            self.calibration = False
+            print('no calibration point')
+
     def publish_expected_time(self):
         """publish expected time that the arm will be in position to poke the balloon"""   
         point_msg = PointStamped()
@@ -163,8 +172,20 @@ class MoveArm(Node):
         self.get_logger().info(
             f"STAGING IK found: {solution is not None}"
         )
-        movement_trajectory = self.moveit.plan(
-            position=self.sub_final_location, quat_xyzw=self.orientation)
+
+        # if it is calibrating, the orientation of the end effector matters.
+        if self.calibration:
+            movement_trajectory = self.moveit.plan(
+                        position=self.sub_final_location, 
+                        quat_xyzw=self.orientation,
+                        )
+        else:
+            movement_trajectory = self.moveit.plan(
+                position=self.sub_final_location, 
+                quat_xyzw=self.orientation,
+                cartesian=False,
+                )
+            
         # check that plan worked
         if movement_trajectory is None or not movement_trajectory.points:
             self.get_logger().error('staging planning failed')
@@ -175,10 +196,15 @@ class MoveArm(Node):
         poke_start.name = list(movement_trajectory.joint_names)
         poke_start.position = list(movement_trajectory.points[-1].positions) #joint angles, last point
 
+        staging_pose = self.moveit.compute_fk(
+            joint_state=poke_start,
+        )
+        q = staging_pose.pose.orientation   
+
         # plan poke path from last point of movement path
         poke_trajectory = self.moveit.plan(
             position=self.final_location,
-            quat_xyzw=self.orientation,
+            quat_xyzw=[q.x, q.y, q.z, q.w],
             start_joint_state=poke_start,  # This specifies the start.
             cartesian=True, # so it moves in a straight line
             cartesian_max_step=0.005,
@@ -195,6 +221,7 @@ class MoveArm(Node):
     def get_duration(self, path):
         """find how long a given path will take in nanoseconds"""
         t = path.points[-1].time_from_start
+        print(f'expected:time: {t}')
         return t.sec*1_000_000_000 + t.nanosec 
 
     def execute_and_wait(self, trajectory):
@@ -260,6 +287,11 @@ class MoveArm(Node):
                 "Poke execution failed; stopping this attempt"
             )
             return
+
+        self.moveit.move_to_pose(
+            position=self.sub_final_location,
+            quat_xyzw=self.orientation
+        )
 
         self.target_reached = True
         self.reachable = False

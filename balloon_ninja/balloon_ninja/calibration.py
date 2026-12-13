@@ -34,14 +34,14 @@ depth = .35
 # z is vertical direction
 # y is horizontal direction
 ARM_POINTS = [
-    (depth, 0.10, 0.55),
-    (depth, 0.20, 0.55),
     (depth, 0.30, 0.55),
-    (depth, -0.10, 0.55),
+    (depth, 0.20, 0.25),
+    (depth, 0.10, 0.55),
+    (depth, -0.10, 0.15),
     # (0.30, -0.20, 0.65),
     # (0.30, -0.30, 0.65),
-    (depth, 0.10, 0.45),
-    (depth, -0.10, 0.45),
+    (depth, -0.20, 0.45),
+    (depth, -0.30, 0.45),
 ]
 MOVE_TIME = 10.0  # seconds to wait for the arm to reach each point
 SAVE_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
@@ -90,7 +90,7 @@ class CalibrationNode(Node):
         msg.header.stamp = (
             self.get_clock().now() + Duration(seconds=MOVE_TIME)
         ).to_msg()
-        msg.header.frame_id = "base_link"
+        msg.header.frame_id = "calibration"
         msg.point.x, msg.point.y, msg.point.z = x, y, z
         self.point_pub.publish(msg)
         self.get_logger().info(f"Sent arm to ({x:.2f}, {y:.2f}, {z:.2f})")
@@ -128,6 +128,7 @@ class CalibrationNode(Node):
 
         # arm to world
         H2 = calculate_arm_homography(arm_points, tag_coordinates)
+        print(tag_coordinates)
         np.savez(SAVE_PATH, H=H, H2=H2)
         msg = Float64MultiArray()
         # actually make into message
