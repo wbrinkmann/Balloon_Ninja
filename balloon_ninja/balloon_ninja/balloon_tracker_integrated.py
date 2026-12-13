@@ -123,6 +123,7 @@ class BalloonTrackerNode(Node):
         self.h = None
         self.homography_H = None
         self.arm_H2 = None  # for arm
+        self.H_total_inv = None  # to show where intercept is on the ui
 
         # If the calibration node finshes before the transofrmation matrix reaches this node
         # then load from saved path
@@ -203,9 +204,12 @@ class BalloonTrackerNode(Node):
         """
         if len(msg.data) >= 18:  # from the transformation matrix message
             arr = np.asarray(msg.data, dtype=np.float64)
-            # Need to reshape the data to be usabel
+            # Need to reshape the data to be usable
             self.homography_H = arr[:9].reshape(3, 3)
             self.arm_H2 = arr[9:18].reshape(3, 3)
+            self.H_total_inv = np.linalg.inv(
+                self.arm_H2 @ self.homography_H
+            )  # Later for UI - this will only be computed when managed to get from node, as will not exist if loading from path
             self.get_logger().info("Received H and H2 from /transformation_matrix")
             # now open the camera
             if self.cap is None:
@@ -450,7 +454,7 @@ class BalloonTrackerNode(Node):
                             MIN_Y_STRIKE_M, self.y_strike - y_strike_step
                         )
                         self.get_logger().warn(
-                            f"Arm too slow for current height, lowering the interception height {self.y_strike:.2f}m"
+                            f"Arm too slow for current height, lowering intercept height {self.y_strike:.2f}m"
                         )
                         hit_pt, t_rem, _, _ = predict_intercept(
                             self.x, y_strike=self.y_strike, current_time=current_sec
@@ -475,23 +479,37 @@ class BalloonTrackerNode(Node):
                                 2,
                             )
 
-            if self.show_ui:
-                is_calibrated = (
-                    self.homography_H is not None and self.arm_H2 is not None
-                )
-                cal_str = "Calibrated" if is_calibrated else "Not calibrated"
-                color = (0, 255, 0) if is_calibrated else (0, 0, 255)
-                cv2.putText(
-                    display,
-                    f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",
-                    (10, 30),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.6,
-                    color,
-                    2,
-                )
-                with self.ui_lock:
-                    self.latest_display = display
+                if self.show_ui:
+                    is_calibrated = (
+                        self.homography_H is not None and self.arm_H2 is not None
+                    )
+                    cal_str = "Calibrated" if is_calibrated else "Not calibrated"
+                    color = (0, 255, 0) if is_calibrated else (0, 0, 255)
+                    cv2.putText(
+                        display,
+                        f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",
+                        (10, 30),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.6,
+                        color,
+                        2,
+                    )
+                    # show where robot arm supposed to end up (visual cue, not just relying on topic echo in terminal of /intercept_loc)
+                    if self.H_total_inv is not None:
+                        u_t, v_t = cv2.perspectiveTransform(
+                            np.array([[[hit_pt[0], hit_pt[1]]]], dtype=np.float64),
+                            self.H_total_inv,
+                        )[0, 0]
+                        cv2.drawMarker(
+                            display,
+                            (round(u_t), round(v_t)),
+                            (0, 0, 255),
+                            cv2.MARKER_CROSS,
+                            24,
+                            3,
+                        )
+                    with self.ui_lock:
+                        self.latest_display = display
 
     def destroy_node(self):
         """_summary_"""
