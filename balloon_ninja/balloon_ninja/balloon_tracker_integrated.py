@@ -48,7 +48,9 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
 FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
 # FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
 DEFAULT_Y_STRIKE_M = 0.42  # Need to update after calibrated set-up and verfifying how low the arm can reach
-MIN_Y_STRIKE_M = 0.30  # The lowest strike plane
+MIN_Y_STRIKE_M = (
+    0.30  # The lowest strike plane, keep above .30 so it stays clear of table
+)
 
 KALMAN_ACCEL_VAR = 0.7  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 2
@@ -65,9 +67,8 @@ def pixels_to_robot_frame_meters(u, v, H, H2):
     arm_pt = world_to_arm(world_pt[0], world_pt[1], H2)
     if arm_pt is None:
         return None
-    arm_y, arm_z = (
-        arm_pt  # still not sure if the logic for x is sound - this is from arm_calibration.py
-    )
+    arm_y, arm_z = arm_pt
+
     return np.array([float(arm_y), float(arm_z), FIXED_ARM_X])
 
 
@@ -81,7 +82,7 @@ class BalloonTrackerNode(Node):
     def __init__(self):
         super().__init__("balloon_tracker_integrated")
 
-        # Can honestly clean this up because we're just using one set-up
+        # Could clean this up because we're just using one set-up
 
         # Camera & runtime parameters
         # This is what used to be defined in terminal, or in the Camera node
@@ -178,16 +179,17 @@ class BalloonTrackerNode(Node):
             Float64MultiArray, "/transformation_matrix", self.matrix_callback, 10
         )
 
-        wait = False
-        if wait:
-            self.cap = None
-        else:
-            self.cap = self.open_camera()
-            print("camera opened")
+        # wait = False
+        # if wait:
+        #     self.cap = None
+        # else:
+        #     self.cap = self.open_camera()
+        #     print("camera opened")
 
         # Open V4L2 camera capture
         # self.cap = self.open_camera() #- opens when transformation matrix is received.
-
+        self.cap = self.open_camera()
+        print("camera opened")
         # Threading because previously had lag and decided to try and decouple the UI from intercept_loc, which is likely good practice either way
 
         self.frame_cond = (
@@ -334,7 +336,7 @@ class BalloonTrackerNode(Node):
         self.arm_expected_time = Time.from_msg(msg.header.stamp)
 
     # Publish the predicted intercept point
-    def pub_target(self):
+    def pub_target(self, frame_id="base_link"):
         """_summary_"""
         pt_msg = PointStamped()  # Where info from
         # pt_msg.header.stamp = (
@@ -343,13 +345,9 @@ class BalloonTrackerNode(Node):
         pt_msg.header.stamp = (
             Time.from_msg(self.impact_stamp) + Duration(seconds=self.extra_time)
         ).to_msg()
-        pt_msg.header.frame_id = "base_link"  # for arm
-        # Positions - OLD
-        # pt_msg.point.x = float(self.target_position[0])
-        # pt_msg.point.y = float(self.target_position[1])
-        # pt_msg.point.z = float(self.target_position[2])
+        pt_msg.header.frame_id = frame_id  # for arm
 
-        # Again, need to double check the x logic for the arm
+        # Positions
         pt_msg.point.x = float(self.target_position[2])  # FIXED_ARM_Z
         pt_msg.point.y = float(self.target_position[0])  # arm_y
         pt_msg.point.z = float(self.target_position[1])  # arm_z
@@ -362,7 +360,8 @@ class BalloonTrackerNode(Node):
     # Now tie everything in together - the camera capture, filter, and prediciton
     def tracking_loop(self):
         """_summary_"""
-        max_lost_in_sec = 1.00  # amount of time balloon is allowed to be not detected before just resetting
+
+        max_lost_in_sec = 0.60  # amount of time balloon is allowed to be not detected before just resetting, also for reset between consecutive drops
         y_strike_step = (
             0.05  # lowers the strike height by 5cm each time expected arm is late
         )
@@ -406,15 +405,15 @@ class BalloonTrackerNode(Node):
 
             # Homography now comes from other scripts
 
-            # detected balloons
+            # Detected balloons
             detection_list = detect_balloons(frame)
-            # overlay the detected balloons
+            # Overlay the detected balloons on UI
             if self.show_ui:
                 display = draw_balloons(display, detection_list, H=self.homography_H)
 
             valid_detections = [
                 d for d in detection_list if d[0][2] > 0
-            ]  # if colors there which would make it a valid detection,because otherwise it will run through the filter with 0,0,0
+            ]  # if colors there which would make it a valid detection,because otherwise it will run through the filter with 0,0,0 and crash
 
             z_meas = None  # to store measured
             # Right now only doing one balloon, so doing the 'best' valid detection (need it in meters and then storing in z_meas)
@@ -426,6 +425,9 @@ class BalloonTrackerNode(Node):
             # Now the actual Filter implementation, update and publishing
             if z_meas is not None:
                 if self.x is None:
+                    # Reset the y)strike and _arm_expected_time right away when a new valid detection occurs
+                    self.y_strike = self.default_y_strike
+                    self.arm_expected_time = None
                     # Initialize 9D state vector, all else defined in init
                     self.x = np.array(
                         [
@@ -433,7 +435,7 @@ class BalloonTrackerNode(Node):
                             z_meas[1],
                             z_meas[2],
                             0.0,
-                            -0.7,  # match filter
+                            0.0,  # no longer a value so that we first just hold it before dropping
                             0.0,
                             0.0,
                             0.0,
@@ -455,7 +457,6 @@ class BalloonTrackerNode(Node):
             elif self.x is not None:
                 if (current_sec - self.last_seen) > max_lost_in_sec:
                     self.x = None
-                    # self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
                     self.P = np.diag([0.02, 0.02, 0.02, 0.15, 0.5, 0.05, 0.1, 0.5, 0.1])
                     self.sample_count = 0
                     self.y_strike = self.default_y_strike
@@ -465,41 +466,54 @@ class BalloonTrackerNode(Node):
             # initialize
             hit_pt = None
             t_rem = None
+            is_holding = False
 
             if (
                 z_meas is not None
                 and self.x is not None
                 and self.sample_count >= MIN_SAMPLES_TO_PUBLISH
             ):
-                hit_pt, t_rem, _, _ = predict_intercept(
-                    self.x, y_strike=self.y_strike, current_time=current_sec
-                )
-
-                if hit_pt is not None and t_rem is not None:
-                    impact_ros_time = ros_time + Duration(seconds=float(t_rem))
-
-                    while (
-                        self.arm_expected_time is not None
-                        and impact_ros_time < self.arm_expected_time
-                        and self.y_strike > MIN_Y_STRIKE_M
-                    ):
-                        self.y_strike = max(
-                            MIN_Y_STRIKE_M, self.y_strike - y_strike_step
-                        )
-                        self.get_logger().warn(
-                            f"Arm too slow for current height, lowering intercept height {self.y_strike:.2f}m"
-                        )
-                        hit_pt, t_rem, _, _ = predict_intercept(
-                            self.x, y_strike=self.y_strike, current_time=current_sec
-                        )
-                        if hit_pt is None or t_rem is None:
-                            break
-                        impact_ros_time = ros_time + Duration(seconds=float(t_rem))
+                # Kalman filter visibility so the balloon is held before dropping it
+                # In self.x[4] (the vertical velocity) is under -0.25m/s then the balloon is being held
+                # Need to make sure to pre-align the balloon at the self.x[0] which aligns it with the y_strike plane before releasing
+                if self.x[4] > -0.25 and self.x[1] > self.default_y_strike:
+                    is_holding = True
+                    hit_pt = np.array([self.x[0], self.default_y_strike, FIXED_ARM_X])
+                    self.target_position = hit_pt
+                    self.impact_stamp = (ros_time + Duration(seconds=2.0)).to_msg()
+                    self.pub_target(frame_id="pre_align")
+                else:
+                    hit_pt, t_rem, _, _ = predict_intercept(
+                        self.x, y_strike=self.y_strike, current_time=current_sec
+                    )
 
                     if hit_pt is not None and t_rem is not None:
-                        self.target_position = hit_pt
-                        self.impact_stamp = impact_ros_time.to_msg()
-                        self.pub_target()
+                        impact_ros_time = ros_time + Duration(seconds=float(t_rem))
+
+                        if (
+                            self.arm_expected_time is not None
+                            and impact_ros_time < self.arm_expected_time
+                            and self.y_strike > MIN_Y_STRIKE_M
+                        ):
+                            self.y_strike = max(
+                                MIN_Y_STRIKE_M, self.y_strike - y_strike_step
+                            )
+                            self.arm_expected_time = None
+                            self.get_logger().warn(
+                                f"Arm too slow for current height, lowering intercept height {self.y_strike:.2f}m"
+                            )
+                            hit_pt, t_rem, _, _ = predict_intercept(
+                                self.x, y_strike=self.y_strike, current_time=current_sec
+                            )
+                            if hit_pt is None or t_rem is None:
+                                impact_ros_time = ros_time + Duration(
+                                    seconds=float(t_rem)
+                                )
+
+                        if hit_pt is not None and t_rem is not None:
+                            self.target_position = hit_pt
+                            self.impact_stamp = impact_ros_time.to_msg()
+                            self.pub_target(frame_id="base_link")
 
                 # always have UI overlay
             if self.show_ui:
@@ -509,7 +523,7 @@ class BalloonTrackerNode(Node):
                     and self.H_total_inv is not None
                 )
                 if is_calibrated:
-                    # Green horizontal strike line at self.y_strike
+                    # Green horizontal line at self.y_strike
                     _, v_s = cv2.perspectiveTransform(
                         np.array([[[0.0, self.y_strike]]], dtype=np.float64),
                         self.H_total_inv,
@@ -538,7 +552,7 @@ class BalloonTrackerNode(Node):
                                 -1,
                             )
 
-                    # Blueish dot is Kalman filter state estimate (self.x[0], self.x[1])
+                    # Blueish dot is Kalman filter state estimate (self.x[0], self.x[1]) at current
                     if self.x is not None:
                         u_kf, v_kf = cv2.perspectiveTransform(
                             np.array([[[self.x[0], self.x[1]]]], dtype=np.float64),
@@ -553,17 +567,18 @@ class BalloonTrackerNode(Node):
                                 -1,
                             )
 
-                    # Red '+' is the predicted intercept point (hit_pt) - cna compare to Kalman output
+                    #  + sign the predicted intercept point (hit_pt), orange during pre-align, red when balloon falling
                     if hit_pt is not None:
                         u_t, v_t = cv2.perspectiveTransform(
                             np.array([[[hit_pt[0], hit_pt[1]]]], dtype=np.float64),
                             self.H_total_inv,
                         )[0, 0]
                         if 0 <= round(u_t) < self.w and 0 <= round(v_t) < self.h:
+                            marker_color = (0, 165, 255) if is_holding else (0, 0, 255)
                             cv2.drawMarker(
                                 display,
                                 (round(u_t), round(v_t)),
-                                (0, 0, 255),
+                                marker_color,
                                 cv2.MARKER_CROSS,
                                 24,
                                 3,
@@ -571,11 +586,14 @@ class BalloonTrackerNode(Node):
 
                 cal_str = "Calibrated" if is_calibrated else "Not calibrated"
                 color = (0, 255, 0) if is_calibrated else (0, 0, 255)
+                mode_str = (
+                    "HOLD/ALIGN" if is_holding else "TRACK"
+                )  # in pre-align or actually following, show visually ui
                 vx_str = f" vx={self.x[3]:+.2f}" if self.x is not None else ""
 
                 cv2.putText(
                     display,
-                    f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}{vx_str} z_strike={self.y_strike:.2f}m",
+                    f"{cal_str} | {mode_str} n={self.sample_count}{vx_str} z_strike={self.y_strike:.2f}m",
                     (10, self.h - 15),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.5,
@@ -585,75 +603,6 @@ class BalloonTrackerNode(Node):
 
                 with self.ui_lock:
                     self.latest_display = display
-
-            #             if self.show_ui and self.H_total_inv is not None:
-            #                 # Green horizontal strike line at self.y_strike
-            #                 _, v_strike = cv2.perspectiveTransform(
-            #                     np.array([[[0.0, self.y_strike]]], dtype=np.float64),
-            #                     self.H_total_inv,
-            #                 )[0, 0]
-            #                 if 0 <= round(v_strike) < self.h:
-            #                     cv2.line(
-            #                         display,
-            #                         (0, round(v_strike)),
-            #                         (self.w, round(v_strike)),
-            #                         (0, 255, 0),
-            #                         2,
-            #                     )
-
-            #                 # Blue dot at current Kalman filter estimate (arm_y, arm_z)
-            #                 if self.x is not None:
-            #                     u_kf, v_kf = cv2.perspectiveTransform(
-            #                         np.array(
-            #                             [[[self.x[0], self.x[1]]]], dtype=np.float64
-            #                         ),
-            #                         self.H_total_inv,
-            #                     )[0, 0]
-            #                     if (
-            #                         0 <= round(u_kf) < self.w
-            #                         and 0 <= round(v_kf) < self.h
-            #                     ):
-            #                         cv2.circle(
-            #                             display,
-            #                             (round(u_kf), round(v_kf)),
-            #                             7,
-            #                             (255, 0, 0),
-            #                             -1,
-            #                         )
-            #                     # Red target to show where supposed to hit
-            #                     u_t, v_t = cv2.perspectiveTransform(
-            #                         np.array(
-            #                             [[[hit_pt[0], hit_pt[1]]]], dtype=np.float64
-            #                         ),
-            #                         self.H_total_inv,
-            #                     )[0, 0]
-            #                     cv2.drawMarker(
-            #                         display,
-            #                         (round(u_t), round(v_t)),
-            #                         (0, 0, 255),
-            #                         cv2.MARKER_CROSS,
-            #                         24,
-            #                         3,
-            #                     )
-
-            # if self.show_ui:
-            #     is_calibrated = (
-            #         self.homography_H is not None and self.arm_H2 is not None
-            #     )
-            #     cal_str = "Calibrated" if is_calibrated else "Not calibrated"
-            #     color = (0, 255, 0) if is_calibrated else (0, 0, 255)
-            #     cv2.putText(
-            #         display,
-            #         f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",
-            #         (10, 30),
-            #         cv2.FONT_HERSHEY_SIMPLEX,
-            #         0.6,
-            #         color,
-            #         2,
-            #     )
-
-            #     with self.ui_lock:
-            #         self.latest_display = display
 
     def destroy_node(self):
         """_summary_"""
