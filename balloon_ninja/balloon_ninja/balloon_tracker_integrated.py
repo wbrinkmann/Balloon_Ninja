@@ -48,7 +48,7 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
 FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
 # FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
 DEFAULT_Y_STRIKE_M = 0.42  # Need to update after calibrated set-up and verfifying how low the arm can reach
-MIN_Y_STRIKE_M = 0.20  # The lowest strike plane
+MIN_Y_STRIKE_M = 0.30  # The lowest strike plane
 
 KALMAN_ACCEL_VAR = 0.7  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 2
