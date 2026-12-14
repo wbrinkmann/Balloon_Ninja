@@ -14,7 +14,7 @@ from pymoveit2 import MoveIt2, MoveIt2State, GripperInterface
 class MoveArm(Node):
 
     def __init__(self):
-        super().__init__("move_arm")
+        super().__init__("move_arm_calibration")
 
         self.moveit = MoveIt2(
             node=self,
@@ -53,7 +53,7 @@ class MoveArm(Node):
         self.time_at_poked = None
         self.current_pose = None
 
-        self.added_time = 10 # seconds 
+        self.added_time = 10  # seconds
 
         self.time_to_poke = None
         self.calibration = True
@@ -111,7 +111,7 @@ class MoveArm(Node):
         if paths is None:
             print(p)
             print(q)
-            return
+            returns
         self.movement_trajectory, self.poke_trajectory = paths
 
         # find durations - nanoseconds

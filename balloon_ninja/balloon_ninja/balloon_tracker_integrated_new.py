@@ -465,6 +465,11 @@ class BalloonTrackerNode(Node):
 
 
 def main(args=None):
+    """_summary_
+
+    Args:
+        args (_type_, optional): _description_. Defaults to None.
+    """
     rclpy.init(args=args)
     node = BalloonTrackerNode()
 
