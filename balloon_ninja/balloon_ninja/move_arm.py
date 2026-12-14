@@ -53,6 +53,8 @@ class MoveArm(Node):
         self.time_at_poked = None
         self.current_pose = None
 
+        self.added_time = 10 # seconds 
+
         self.time_to_poke = None
         self.calibration = True
 
@@ -92,11 +94,12 @@ class MoveArm(Node):
         # self.orientation = [q.x, q.y, q.z, q.w] # should be changed - but initial one is not valid
 
         self.final_location = [msg.point.x, msg.point.y, msg.point.z]
-        self.sub_final_location = [
-            msg.point.x - self.poking_offset,
-            msg.point.y,
-            msg.point.z,
-        ]
+        # self.sub_final_location = [
+        #     msg.point.x - self.poking_offset,
+        #     msg.point.y,
+        #     msg.point.z,
+        # ]
+        self.sub_final_location = self.final_location
         self.intercept_time = (
             msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
         )
@@ -264,9 +267,7 @@ class MoveArm(Node):
             return
 
         now = self.get_clock().now().nanoseconds
-        poke_start_time = self.intercept_time - self.time_to_poke
-        print(type(poke_start_time))
-        print(type(now))
+        poke_start_time = self.intercept_time - self.time_to_poke - self.added_time
 
         # stay in position to poke until poke time
         if now < poke_start_time:
@@ -282,20 +283,20 @@ class MoveArm(Node):
         #     self.target_reached = True
         #     return
 
-        self.poked = True
-        self.get_logger().info("starting poke")
+        # self.poked = True
+        # self.get_logger().info("starting poke")
 
-        # start poke movement, check to make sure it executes.
-        if not self.execute_and_wait(self.poke_trajectory):
-            self.reachable = False
-            self.target_reached = True
-            self.get_logger().error("Poke execution failed; stopping this attempt")
-            return
+        # # start poke movement, check to make sure it executes.
+        # if not self.execute_and_wait(self.poke_trajectory):
+        #     self.reachable = False
+        #     self.target_reached = True
+        #     self.get_logger().error("Poke execution failed; stopping this attempt")
+        #     return
 
-        if not self.calibration:
-            self.moveit.move_to_pose(
-                position=self.sub_final_location, quat_xyzw=self.orientation
-            )
+        # if not self.calibration:
+        #     self.moveit.move_to_pose(
+        #         position=self.sub_final_location, quat_xyzw=self.orientation
+        #     )
 
         self.target_reached = True
         self.reachable = False
