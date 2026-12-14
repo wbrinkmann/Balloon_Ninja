@@ -47,8 +47,8 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import world_to_arm
 # Assumption in FIXED_ARM_X is that balloon blown up has a diameter large enough where this being fixed doesn't make a huge difference
 FIXED_ARM_X = 0.35  # Bascially what FIXED_DEPTH_Z used to be - Forward X in base_link where balloon falls - needs to match ARM_POINTS x - this is also a little funky
 # FIXED_DEPTH_Z = 1.50  # Need to update after calibrated set-up - no longer need?
-DEFAULT_Y_STRIKE_M = 0.30  # Need to update after calibrated set-up and verfifying how low the arm can reach
-MIN_Y_STRIKE_M = 0.10  # The lowest strike plane
+DEFAULT_Y_STRIKE_M = 0.42  # Need to update after calibrated set-up and verfifying how low the arm can reach
+MIN_Y_STRIKE_M = 0.20  # The lowest strike plane
 
 KALMAN_ACCEL_VAR = 0.7  # This is a constant for the Kalman filter
 MIN_SAMPLES_TO_PUBLISH = 2
@@ -111,7 +111,7 @@ class BalloonTrackerNode(Node):
         self.exposure = int(self.get_parameter("exposure").value)
         self.rotate_90 = bool(self.get_parameter("rotate_90").value)
         self.show_ui = bool(self.get_parameter("show_ui").value)
-        self.default_y_strike = float(self.get_parameter("y_strike").value)
+        self.default_y_strike = DEFAULT_Y_STRIKE_M
 
         # Double check these variables
         self.nominal_dt = 1.0 / max(self.fps, 1.0)
@@ -119,7 +119,9 @@ class BalloonTrackerNode(Node):
         self.frame_idx = 0  # which frame in
         self.running = True
 
-        self.extra_time = 10 # seconds, added time to stamp to try and give arm enough time
+        self.extra_time = (
+            0  # seconds, added time to stamp to try and give arm enough time
+        )
 
         # For balloon purposes
         self.w = None
@@ -136,11 +138,13 @@ class BalloonTrackerNode(Node):
             if "H" in data and "H2" in data:
                 self.homography_H = data["H"]
                 self.arm_H2 = data["H2"]
+                self.H_total_inv = np.linalg.inv(self.homography_H) @ self.arm_H2
                 self.get_logger().info(f"Loaded H and H2 from {CALIB_PATH}")
 
         # Kalman filter state and matrices, defining variables needed for it
         self.x = None
-        self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
+        # self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
+        self.P = np.diag([0.02, 0.02, 0.02, 0.15, 0.5, 0.05, 0.1, 0.5, 0.1])
         self.H = get_H_3d()
         self.R = get_R_3d(0.015**2, 0.03**2)
 
@@ -179,7 +183,7 @@ class BalloonTrackerNode(Node):
             self.cap = None
         else:
             self.cap = self.open_camera()
-            print('camera opened')
+            print("camera opened")
 
         # Open V4L2 camera capture
         # self.cap = self.open_camera() #- opens when transformation matrix is received.
@@ -217,8 +221,8 @@ class BalloonTrackerNode(Node):
             # Need to reshape the data to be usable
             self.homography_H = arr[:9].reshape(3, 3)
             self.arm_H2 = arr[9:18].reshape(3, 3)
-            self.H_total_inv = np.linalg.inv(
-                self.arm_H2 @ self.homography_H
+            self.H_total_inv = (
+                np.linalg.inv(self.homography_H) @ self.arm_H2
             )  # Later for UI - this will only be computed when managed to get from node, as will not exist if loading from path
             self.get_logger().info("Received H and H2 from /transformation_matrix")
             # now open the camera
@@ -349,7 +353,11 @@ class BalloonTrackerNode(Node):
         pt_msg.point.x = float(self.target_position[2])  # FIXED_ARM_Z
         pt_msg.point.y = float(self.target_position[0])  # arm_y
         pt_msg.point.z = float(self.target_position[1])  # arm_z
+        # if 0.4 < pt_msg.point.y < -0.4:
         self.intended_loc_pub.publish(pt_msg)
+        # print("msg success")
+        # # else:
+        # print("nothing")
 
     # Now tie everything in together - the camera capture, filter, and prediciton
     def tracking_loop(self):
@@ -425,10 +433,10 @@ class BalloonTrackerNode(Node):
                             z_meas[1],
                             z_meas[2],
                             0.0,
+                            -0.7,  # match filter
                             0.0,
                             0.0,
                             0.0,
-                            -4.0,
                             0.0,
                         ],
                         dtype=float,
@@ -437,14 +445,18 @@ class BalloonTrackerNode(Node):
                 else:
                     x_pred, P_pred = predict(self.x, self.P, F, Q)
                     self.x, self.P = update(x_pred, P_pred, z_meas, self.H, self.R)
-                    self.x[6] = 0.0  # no extra horizontal acceleration
-                    self.x[3] *= 0.7  # dampen horizontal velocity
+                    # self.x[3] *= 0.7  # dampen horizontal
+                    self.x[3] = float(
+                        np.clip(self.x[3] * 0.5, -0.25, 0.25)
+                    )  # caping how much can go sideways
+                    self.x[6:9] = 0.0
                     self.sample_count += 1
                 self.last_seen = current_sec
             elif self.x is not None:
                 if (current_sec - self.last_seen) > max_lost_in_sec:
                     self.x = None
-                    self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
+                    # self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
+                    self.P = np.diag([0.02, 0.02, 0.02, 0.15, 0.5, 0.05, 0.1, 0.5, 0.1])
                     self.sample_count = 0
                     self.y_strike = self.default_y_strike
                     self.arm_expected_time = None
@@ -489,74 +501,159 @@ class BalloonTrackerNode(Node):
                         self.impact_stamp = impact_ros_time.to_msg()
                         self.pub_target()
 
-                        if self.show_ui and self.H_total_inv is not None:
-                            # Green horizontal strike line at self.y_strike
-                            _, v_strike = cv2.perspectiveTransform(
-                                np.array([[[0.0, self.y_strike]]], dtype=np.float64),
-                                self.H_total_inv,
-                            )[0, 0]
-                            if 0 <= round(v_strike) < self.h:
-                                cv2.line(
-                                    display,
-                                    (0, round(v_strike)),
-                                    (self.w, round(v_strike)),
-                                    (0, 255, 0),
-                                    2,
-                                )
-
-                            # Blue dot at current Kalman filter estimate (arm_y, arm_z)
-                            if self.x is not None:
-                                u_kf, v_kf = cv2.perspectiveTransform(
-                                    np.array(
-                                        [[[self.x[0], self.x[1]]]], dtype=np.float64
-                                    ),
-                                    self.H_total_inv,
-                                )[0, 0]
-                                if (
-                                    0 <= round(u_kf) < self.w
-                                    and 0 <= round(v_kf) < self.h
-                                ):
-                                    cv2.circle(
-                                        display,
-                                        (round(u_kf), round(v_kf)),
-                                        7,
-                                        (255, 0, 0),
-                                        -1,
-                                    )
-                                # Red target to show where supposed to hit
-                                u_t, v_t = cv2.perspectiveTransform(
-                                    np.array(
-                                        [[[hit_pt[0], hit_pt[1]]]], dtype=np.float64
-                                    ),
-                                    self.H_total_inv,
-                                )[0, 0]
-                                cv2.drawMarker(
-                                    display,
-                                    (round(u_t), round(v_t)),
-                                    (0, 0, 255),
-                                    cv2.MARKER_CROSS,
-                                    24,
-                                    3,
-                                )
-
+                # always have UI overlay
             if self.show_ui:
                 is_calibrated = (
-                    self.homography_H is not None and self.arm_H2 is not None
+                    self.homography_H is not None
+                    and self.arm_H2 is not None
+                    and self.H_total_inv is not None
                 )
+                if is_calibrated:
+                    # Green horizontal strike line at self.y_strike
+                    _, v_s = cv2.perspectiveTransform(
+                        np.array([[[0.0, self.y_strike]]], dtype=np.float64),
+                        self.H_total_inv,
+                    )[0, 0]
+                    if 0 <= round(v_s) < self.h:
+                        cv2.line(
+                            display,
+                            (0, round(v_s)),
+                            (self.w, round(v_s)),
+                            (0, 255, 0),
+                            2,
+                        )
+
+                    # Yellow dot is the raw z_meas
+                    if z_meas is not None:
+                        u_raw, v_raw = cv2.perspectiveTransform(
+                            np.array([[[z_meas[0], z_meas[1]]]], dtype=np.float64),
+                            self.H_total_inv,
+                        )[0, 0]
+                        if 0 <= round(u_raw) < self.w and 0 <= round(v_raw) < self.h:
+                            cv2.circle(
+                                display,
+                                (round(u_raw), round(v_raw)),
+                                5,
+                                (0, 255, 255),
+                                -1,
+                            )
+
+                    # Blueish dot is Kalman filter state estimate (self.x[0], self.x[1])
+                    if self.x is not None:
+                        u_kf, v_kf = cv2.perspectiveTransform(
+                            np.array([[[self.x[0], self.x[1]]]], dtype=np.float64),
+                            self.H_total_inv,
+                        )[0, 0]
+                        if 0 <= round(u_kf) < self.w and 0 <= round(v_kf) < self.h:
+                            cv2.circle(
+                                display,
+                                (round(u_kf), round(v_kf)),
+                                7,
+                                (255, 255, 0),
+                                -1,
+                            )
+
+                    # Red '+' is the predicted intercept point (hit_pt) - cna compare to Kalman output
+                    if hit_pt is not None:
+                        u_t, v_t = cv2.perspectiveTransform(
+                            np.array([[[hit_pt[0], hit_pt[1]]]], dtype=np.float64),
+                            self.H_total_inv,
+                        )[0, 0]
+                        if 0 <= round(u_t) < self.w and 0 <= round(v_t) < self.h:
+                            cv2.drawMarker(
+                                display,
+                                (round(u_t), round(v_t)),
+                                (0, 0, 255),
+                                cv2.MARKER_CROSS,
+                                24,
+                                3,
+                            )
+
                 cal_str = "Calibrated" if is_calibrated else "Not calibrated"
                 color = (0, 255, 0) if is_calibrated else (0, 0, 255)
+                vx_str = f" vx={self.x[3]:+.2f}" if self.x is not None else ""
+
                 cv2.putText(
                     display,
-                    f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",
-                    (10, 30),
+                    f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}{vx_str} z_strike={self.y_strike:.2f}m",
+                    (10, self.h - 15),
                     cv2.FONT_HERSHEY_SIMPLEX,
-                    0.6,
+                    0.5,
                     color,
                     2,
                 )
 
                 with self.ui_lock:
                     self.latest_display = display
+
+            #             if self.show_ui and self.H_total_inv is not None:
+            #                 # Green horizontal strike line at self.y_strike
+            #                 _, v_strike = cv2.perspectiveTransform(
+            #                     np.array([[[0.0, self.y_strike]]], dtype=np.float64),
+            #                     self.H_total_inv,
+            #                 )[0, 0]
+            #                 if 0 <= round(v_strike) < self.h:
+            #                     cv2.line(
+            #                         display,
+            #                         (0, round(v_strike)),
+            #                         (self.w, round(v_strike)),
+            #                         (0, 255, 0),
+            #                         2,
+            #                     )
+
+            #                 # Blue dot at current Kalman filter estimate (arm_y, arm_z)
+            #                 if self.x is not None:
+            #                     u_kf, v_kf = cv2.perspectiveTransform(
+            #                         np.array(
+            #                             [[[self.x[0], self.x[1]]]], dtype=np.float64
+            #                         ),
+            #                         self.H_total_inv,
+            #                     )[0, 0]
+            #                     if (
+            #                         0 <= round(u_kf) < self.w
+            #                         and 0 <= round(v_kf) < self.h
+            #                     ):
+            #                         cv2.circle(
+            #                             display,
+            #                             (round(u_kf), round(v_kf)),
+            #                             7,
+            #                             (255, 0, 0),
+            #                             -1,
+            #                         )
+            #                     # Red target to show where supposed to hit
+            #                     u_t, v_t = cv2.perspectiveTransform(
+            #                         np.array(
+            #                             [[[hit_pt[0], hit_pt[1]]]], dtype=np.float64
+            #                         ),
+            #                         self.H_total_inv,
+            #                     )[0, 0]
+            #                     cv2.drawMarker(
+            #                         display,
+            #                         (round(u_t), round(v_t)),
+            #                         (0, 0, 255),
+            #                         cv2.MARKER_CROSS,
+            #                         24,
+            #                         3,
+            #                     )
+
+            # if self.show_ui:
+            #     is_calibrated = (
+            #         self.homography_H is not None and self.arm_H2 is not None
+            #     )
+            #     cal_str = "Calibrated" if is_calibrated else "Not calibrated"
+            #     color = (0, 255, 0) if is_calibrated else (0, 0, 255)
+            #     cv2.putText(
+            #         display,
+            #         f"{cal_str} | dets={len(valid_detections)} n={self.sample_count}",
+            #         (10, 30),
+            #         cv2.FONT_HERSHEY_SIMPLEX,
+            #         0.6,
+            #         color,
+            #         2,
+            #     )
+
+            #     with self.ui_lock:
+            #         self.latest_display = display
 
     def destroy_node(self):
         """_summary_"""

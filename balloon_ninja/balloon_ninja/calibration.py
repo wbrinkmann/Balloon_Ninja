@@ -29,7 +29,7 @@ from balloon_ninja.scripts.machine_vision.arm_calibration import (
 # Points to send the arm to (x, y, z) in base_link
 # x stays fixed so the tag stays in one plane.
 
-depth = .35
+depth = 0.35
 
 # z is vertical direction
 # y is horizontal direction
@@ -45,7 +45,7 @@ ARM_POINTS = [
 ]
 MOVE_TIME = 10.0  # seconds to wait for the arm to reach each point
 SAVE_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
- # back-up, however likely no longer need this now that publishing
+# back-up, however likely no longer need this now that publishing
 
 
 class CalibrationNode(Node):
@@ -62,9 +62,9 @@ class CalibrationNode(Node):
         self.rotate_90 = True
         self.cap = BalloonTrackerNode.open_camera(self)
 
-        self.start_x = .1
-        self.start_y = .2
-        self.start_z = .3
+        self.start_x = 0.35
+        self.start_y = 0.00
+        self.start_z = 0.40
 
     def read_frame(self):
         """Get a frame (grab a few first so it isn't an old buffered one)"""

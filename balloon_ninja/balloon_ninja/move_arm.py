@@ -10,10 +10,11 @@ from sensor_msgs.msg import JointState
 
 from pymoveit2 import MoveIt2, MoveIt2State, GripperInterface
 
+
 class MoveArm(Node):
 
     def __init__(self):
-        super().__init__('move_arm')
+        super().__init__("move_arm")
 
         self.moveit = MoveIt2(
             node=self,
@@ -36,10 +37,10 @@ class MoveArm(Node):
         self.moveit.max_acceleration = 1
 
         # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position - gripper is vertical
-        self.orientation = [.5,.5,.5,.5] # gripper is horizontal
+        self.orientation = [0.5, 0.5, 0.5, 0.5]  # gripper is horizontal
 
-        self.poking_offset = 0.3 # meters
-        self.timing_margin = 200_000 #0.2 seconds
+        self.poking_offset = 0.3  # meters
+        self.timing_margin = 200_000  # 0.2 seconds
 
         self.final_location = None
         self.sub_final_location = None
@@ -52,19 +53,18 @@ class MoveArm(Node):
         self.time_at_poked = None
         self.current_pose = None
 
+        self.time_to_poke = None
         self.calibration = True
 
         self.target_reached = True
         self.reachable = False
 
-        self.time_pub = self.create_publisher(
-            PointStamped, '/expected_time', 10
-        )
+        self.time_pub = self.create_publisher(PointStamped, "/expected_time", 10)
         self.new_loc_sub = self.create_subscription(
-            PointStamped, '/intercept_loc', self.new_loc_process, 10
+            PointStamped, "/intercept_loc", self.new_loc_process, 10
         )
 
-        self.get_logger().info('move arm node initialized')
+        self.get_logger().info("move arm node initialized")
 
         # checks to make sure arm has sent command and command to move has been recieved
         self.create_timer(0.02, self.control_loop)
@@ -82,8 +82,8 @@ class MoveArm(Node):
         # checks if current point has been processed
         if not self.target_reached:
             return
-        
-        print('new location recieved')
+
+        print("new location recieved")
 
         p = current.pose.position
         q = current.pose.orientation
@@ -92,10 +92,16 @@ class MoveArm(Node):
         # self.orientation = [q.x, q.y, q.z, q.w] # should be changed - but initial one is not valid
 
         self.final_location = [msg.point.x, msg.point.y, msg.point.z]
-        self.sub_final_location = [msg.point.x- self.poking_offset, msg.point.y, msg.point.z]
-        self.intercept_time = msg.header.stamp.sec*1_000_000_000 + msg.header.stamp.nanosec 
+        self.sub_final_location = [
+            msg.point.x - self.poking_offset,
+            msg.point.y,
+            msg.point.z,
+        ]
+        self.intercept_time = (
+            msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
+        )
         self.sub_final_reached = False
-        self.poked = False  
+        self.poked = False
 
         # find path, outputs JointTrajectory, check if paths are made
         paths = self.find_paths()
@@ -106,12 +112,12 @@ class MoveArm(Node):
         self.movement_trajectory, self.poke_trajectory = paths
 
         # find durations - nanoseconds
-        time_to_poke = self.get_duration(self.poke_trajectory)
+        self.time_to_poke = self.get_duration(self.poke_trajectory)
         time_to_move = self.get_duration(self.movement_trajectory)
-        current_time = self.get_clock().now().nanoseconds # integer nanoseconds
+        current_time = self.get_clock().now().nanoseconds  # integer nanoseconds
 
         self.time_at_ready = current_time + time_to_move
-        self.time_at_poked = self.time_at_ready + time_to_poke + self.timing_margin
+        self.time_at_poked = self.time_at_ready + self.time_to_poke + self.timing_margin
 
         self.publish_expected_time()
 
@@ -119,6 +125,7 @@ class MoveArm(Node):
             self.get_logger().warning(
                 "There is not enough time to reach this interception"
             )
+            print(f"time difference: {self.intercept_time - self.time_at_poked}")
             return
 
         self.target_reached = False
@@ -126,42 +133,37 @@ class MoveArm(Node):
         self.sub_final_reached = False
         self.poked = False
 
-        if msg.header.frame_id == 'calibration':
+        if msg.header.frame_id == "calibration":
             self.calibration = True
-            print('yes calibration point')
+            print("yes calibration point")
         else:
             self.calibration = False
-            print('no calibration point')
+            print("no calibration point")
 
     def publish_expected_time(self):
-        """publish expected time that the arm will be in position to poke the balloon"""   
+        """publish expected time that the arm will be in position to poke the balloon"""
         point_msg = PointStamped()
-        
-        (point_msg.header.stamp.sec, point_msg.header.stamp.nanosec) \
-            = divmod(self.time_at_poked, 1_000_000_000)        
-        
-        point_msg.header.frame_id = 'base_link'
+
+        point_msg.header.stamp.sec, point_msg.header.stamp.nanosec = divmod(
+            self.time_at_poked, 1_000_000_000
+        )
+
+        point_msg.header.frame_id = "base_link"
 
         point_msg.point.x = self.final_location[0]
         point_msg.point.y = self.final_location[1]
         point_msg.point.z = self.final_location[2]
 
         self.time_pub.publish(point_msg)
-        self.get_logger().info('expected time msg published')
-            
+        self.get_logger().info("expected time msg published")
+
     def find_paths(self):
         """find and return movement path and poke path"""
-        self.get_logger().info(
-            f"INTERCEPT position: {self.final_location}"
-        )
+        self.get_logger().info(f"INTERCEPT position: {self.final_location}")
 
-        self.get_logger().info(
-            f"STAGING position: {self.sub_final_location}"
-        )
+        self.get_logger().info(f"STAGING position: {self.sub_final_location}")
 
-        self.get_logger().info(
-            f"REQUESTED orientation: {self.orientation}"
-        )
+        self.get_logger().info(f"REQUESTED orientation: {self.orientation}")
 
         solution = self.moveit.compute_ik(
             position=self.sub_final_location,
@@ -169,60 +171,60 @@ class MoveArm(Node):
             ik_link_name="tool_frame",
         )
 
-        self.get_logger().info(
-            f"STAGING IK found: {solution is not None}"
-        )
+        self.get_logger().info(f"STAGING IK found: {solution is not None}")
 
         # if it is calibrating, the orientation of the end effector matters.
         if self.calibration:
             movement_trajectory = self.moveit.plan(
-                        position=self.sub_final_location, 
-                        quat_xyzw=self.orientation,
-                        )
+                position=self.sub_final_location,
+                quat_xyzw=self.orientation,
+            )
         else:
             movement_trajectory = self.moveit.plan(
-                position=self.sub_final_location, 
+                position=self.sub_final_location,
                 quat_xyzw=self.orientation,
                 cartesian=False,
-                )
-            
+            )
+
         # check that plan worked
         if movement_trajectory is None or not movement_trajectory.points:
-            self.get_logger().error('staging planning failed')
+            self.get_logger().error("staging planning failed")
             return
 
-        #last point of movement path
+        # last point of movement path
         poke_start = JointState()
         poke_start.name = list(movement_trajectory.joint_names)
-        poke_start.position = list(movement_trajectory.points[-1].positions) #joint angles, last point
+        poke_start.position = list(
+            movement_trajectory.points[-1].positions
+        )  # joint angles, last point
 
         staging_pose = self.moveit.compute_fk(
             joint_state=poke_start,
         )
-        q = staging_pose.pose.orientation   
+        q = staging_pose.pose.orientation
 
         # plan poke path from last point of movement path
         poke_trajectory = self.moveit.plan(
             position=self.final_location,
             quat_xyzw=[q.x, q.y, q.z, q.w],
             start_joint_state=poke_start,  # This specifies the start.
-            cartesian=True, # so it moves in a straight line
+            cartesian=True,  # so it moves in a straight line
             cartesian_max_step=0.005,
             cartesian_fraction_threshold=1.0,
-        )   
+        )
 
         # check that plan worked
         if poke_trajectory is None or not poke_trajectory.points:
-            self.get_logger().error('poke planning failed')
+            self.get_logger().error("poke planning failed")
             return
 
         return movement_trajectory, poke_trajectory
-        
+
     def get_duration(self, path):
         """find how long a given path will take in nanoseconds"""
         t = path.points[-1].time_from_start
-        print(f'expected:time: {t}')
-        return t.sec*1_000_000_000 + t.nanosec 
+        print(f"expected:time: {t}")
+        return t.sec * 1_000_000_000 + t.nanosec
 
     def execute_and_wait(self, trajectory):
         """execute trajectory and wait until it is done"""
@@ -231,11 +233,11 @@ class MoveArm(Node):
         if submitted is False:
             return False
 
-        return self.moveit.wait_until_executed()     
+        return self.moveit.wait_until_executed()
 
     def control_loop(self):
         """checks which movement trajectory the robot should take if any
-        and sends the movement command"""       
+        and sends the movement command"""
         # send movement is not reachable or target has already been reached
         if self.target_reached or not self.reachable:
             return
@@ -247,6 +249,7 @@ class MoveArm(Node):
             if not self.execute_and_wait(self.movement_trajectory):
                 # if not sub final location not reached
                 self.reachable = False
+                self.target_reached = True
                 self.get_logger().error(
                     "Staging execution failed; stopping this attempt"
                 )
@@ -261,7 +264,9 @@ class MoveArm(Node):
             return
 
         now = self.get_clock().now().nanoseconds
-        poke_start_time = self.intercept_time - self.time_at_poked
+        poke_start_time = self.intercept_time - self.time_to_poke
+        print(type(poke_start_time))
+        print(type(now))
 
         # stay in position to poke until poke time
         if now < poke_start_time:
@@ -283,19 +288,19 @@ class MoveArm(Node):
         # start poke movement, check to make sure it executes.
         if not self.execute_and_wait(self.poke_trajectory):
             self.reachable = False
-            self.get_logger().error(
-                "Poke execution failed; stopping this attempt"
-            )
+            self.target_reached = True
+            self.get_logger().error("Poke execution failed; stopping this attempt")
             return
 
-        self.moveit.move_to_pose(
-            position=self.sub_final_location,
-            quat_xyzw=self.orientation
-        )
+        if not self.calibration:
+            self.moveit.move_to_pose(
+                position=self.sub_final_location, quat_xyzw=self.orientation
+            )
 
         self.target_reached = True
         self.reachable = False
-        self.get_logger().info("Poke movement completed")         
+        self.get_logger().info("Poke movement completed")
+
 
 def main(args=None):
     """Initializes a node, runs it, and cleans up after termination.
