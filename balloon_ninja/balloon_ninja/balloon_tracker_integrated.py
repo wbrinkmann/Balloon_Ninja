@@ -1,7 +1,5 @@
 """ROS2 node that has the camera integrated as well as balloon tracking and Kalman filter."""
 
-# TO RUN IN TERMINAL: QT_QPA_PLATFORM=xcb ros2 run balloon_ninja balloon_tracker_integrated --ros-args -p exposure:=20
-
 import os
 import subprocess
 import threading
@@ -20,7 +18,6 @@ from pathlib import Path
 # To help for the camera stuff
 os.environ["QT_QPA_FONTDIR"] = "/usr/share/fonts/truetype/dejavu"
 
-# Update for it to output in the robot frame and not the world frame from the calibration script
 
 # Functions needed from other scripts
 from balloon_ninja.scripts.Kalman_Filter import (
@@ -73,38 +70,39 @@ def pixels_to_robot_frame_meters(u, v, H, H2):
 
 
 class BalloonTrackerNode(Node):
-    """_summary_
+    """Node that opens the camera, balloon path prediction, and send arm location and expected intercept time.
 
-    Args:
-        Node (_type_): _description_
+    Subscribing:
+        /transformation_matrix: calibration matrices
+        /expected_time: time the arm will reach predicted location
+    Publishing:
+        /intercept_loc: location and time predicted for the balloon to end up at
     """
 
     def __init__(self):
         super().__init__("balloon_tracker_integrated")
 
-        # Could clean this up because we're just using one set-up
-
         # Camera & runtime parameters
         # This is what used to be defined in terminal, or in the Camera node
-        # Needs to be updated based on camera specs
+        # Can be updated if camera changes, now just using LifeCam and that is what parameters set to
         self.declare_parameter(
             "device", "/dev/video4"
         )  # Video 0 is for internal and 4 for external
         self.declare_parameter("width", 640)
         self.declare_parameter("height", 480)
-        self.declare_parameter("fps", 30.0)  # For some reason often runs at 15
+        self.declare_parameter(
+            "fps", 30.0
+        )  # For some reason often runs at 15, this was an issue at one point
         self.declare_parameter(
             "exposure", 20
         )  # 150 for internal webcam, 20 for LifeCam
         self.declare_parameter(
             "rotate_90", True
-        )  # True when using LifeCam because we rotated it 90 degrees
-
-        # POTENTIALLY DELETE SHOW UI
+        )  # True when using LifeCam because we rotated it 90 degrees because it is a wide camera and needed the extra height not width
+        # Show UI
         self.declare_parameter("show_ui", True)  # Sometimes easier to not show the UI
         self.declare_parameter("y_strike", DEFAULT_Y_STRIKE_M)  # Set striking height
-
-        # Be able to call upon the declared parameters
+        # Be able to call upon declared parameters later in open.camera (also used in calibration)
         self.device = str(self.get_parameter("device").value)
         self.width = int(self.get_parameter("width").value)
         self.height = int(self.get_parameter("height").value)
@@ -114,7 +112,7 @@ class BalloonTrackerNode(Node):
         self.show_ui = bool(self.get_parameter("show_ui").value)
         self.default_y_strike = DEFAULT_Y_STRIKE_M
 
-        # Double check these variables
+        # For filter and vision
         self.nominal_dt = 1.0 / max(self.fps, 1.0)
         self.sample_count = 0  # to update
         self.frame_idx = 0  # which frame in
@@ -127,24 +125,26 @@ class BalloonTrackerNode(Node):
         # For balloon purposes
         self.w = None
         self.h = None
+        # homography is coming from calibration
         self.homography_H = None
         self.arm_H2 = None  # for arm
         self.H_total_inv = None  # to show where intercept is on the ui
 
         # If the calibration node finshes before the transofrmation matrix reaches this node
         # then load from saved path
-        # This is really just a redundancy
+        # This is really just a redundancy, and also really helpful to not have to recalibrate each time
         if os.path.exists(CALIB_PATH):
             data = np.load(CALIB_PATH)
             if "H" in data and "H2" in data:
                 self.homography_H = data["H"]
                 self.arm_H2 = data["H2"]
-                self.H_total_inv = np.linalg.inv(self.homography_H) @ self.arm_H2
+                self.H_total_inv = (
+                    np.linalg.inv(self.homography_H) @ self.arm_H2
+                )  # need this for UI
                 self.get_logger().info(f"Loaded H and H2 from {CALIB_PATH}")
 
         # Kalman filter state and matrices, defining variables needed for it
         self.x = None
-        # self.P = np.diag([0.05, 0.05, 0.05, 2.0, 2.0, 2.0, 5.0, 5.0, 5.0])
         self.P = np.diag([0.02, 0.02, 0.02, 0.15, 0.5, 0.05, 0.1, 0.5, 0.1])
         self.H = get_H_3d()
         self.R = get_R_3d(0.015**2, 0.03**2)
@@ -161,47 +161,33 @@ class BalloonTrackerNode(Node):
             None  # This is needed to double check it will reach in time
         )
 
-        # Previously had a csv section output to keep track and test, but not wanted for integration
-
         # ROS publishers and subscribers
-
         # Intercept_loc publishes to the /arm_path node
         self.intended_loc_pub = self.create_publisher(
             PointStamped, "/intercept_loc", 10
         )
-        # Expected time is subscribed to from the /arm_path node, the expected time is when the arm should reach (maybe rename this??)
+        # Expected time is subscribed to from the /arm_path node, the expected time is when the arm should reach
         self.expected_time_sub = self.create_subscription(
             PointStamped, "/expected_time", self.expected_time_callback, 10
         )
 
-        # Subscribe to the calibration node
+        # Subscribe to the calibration node which gives us the transformation matrix
         self.matrix_sub = self.create_subscription(
             Float64MultiArray, "/transformation_matrix", self.matrix_callback, 10
         )
 
-        # wait = False
-        # if wait:
-        #     self.cap = None
-        # else:
-        #     self.cap = self.open_camera()
-        #     print("camera opened")
-
         # Open V4L2 camera capture
-        # self.cap = self.open_camera() #- opens when transformation matrix is received.
-        self.cap = self.open_camera()
+        # self.cap = self.open_camera()
+        self.cap = self.open_camera()  # opens when transformation matrix is received
         print("camera opened")
         # Threading because previously had lag and decided to try and decouple the UI from intercept_loc, which is likely good practice either way
-
-        self.frame_cond = (
-            threading.Condition()
-        )  # Allows certain things to have happened before continuing
+        self.frame_cond = threading.Condition()
+        # keep track of frames and time
         self.latest_frame = None
         self.latest_ros_time = None
         self.frame_seq = 0
-
         self.ui_lock = threading.Lock()
         self.latest_display = None
-
         self.capture_thread = threading.Thread(target=self.capture_loop, daemon=True)
         self.tracking_thread = threading.Thread(target=self.tracking_loop, daemon=True)
         self.capture_thread.start()
@@ -213,10 +199,10 @@ class BalloonTrackerNode(Node):
         )
 
     def matrix_callback(self, msg):
-        """_summary_
+        """Unpacks the homography matrices from calibration node and opens camera.
 
         Args:
-            msg (_type_): _description_
+            msg (std_msgs.msg.Float64MultiArray): Incoming message which has two flattened 3x3 matrices.
         """
         if len(msg.data) >= 18:  # from the transformation matrix message
             arr = np.asarray(msg.data, dtype=np.float64)
@@ -225,33 +211,22 @@ class BalloonTrackerNode(Node):
             self.arm_H2 = arr[9:18].reshape(3, 3)
             self.H_total_inv = (
                 np.linalg.inv(self.homography_H) @ self.arm_H2
-            )  # Later for UI - this will only be computed when managed to get from node, as will not exist if loading from path
+            )  # Later for UI - this will only be computed when managed to get from node, as will not exist if loading from path (fixed this in __init__)
             self.get_logger().info("Received H and H2 from /transformation_matrix")
             # now open the camera
             if self.cap is None:
                 self.cap = self.open_camera()
 
     def open_camera(self):
-        """_summary_
-
-        Raises:
-            RuntimeError: _description_
+        """Opens the camera with V4L2 video capture.
 
         Returns:
-            _type_: _description_
+           cv2.VideoCapture: OpenCV video captur
         """
-        # # only open camera after camera in calibration node closes (can't have both at same time)
-        # if self.homography_H is None or self.arm_H2 is None:
-        #     self.get_logger().info(
-        #         "Waiting for /transformation_matrix before opening camera"
-        #     )
-        #     return None
+        # only open camera after camera in calibration node closes (can't have both at same time)
 
         time.sleep(1)  # Brief pause before camera opens so calibration camera closes
-
-        # source the camera and capture
         # some code taken from original visualize_detectory.py code
-
         src = self.device
         cap = cv2.VideoCapture(src, cv2.CAP_V4L2)
 
@@ -294,7 +269,7 @@ class BalloonTrackerNode(Node):
 
     # Continuously capture the frames
     def capture_loop(self):
-        """_summary_"""
+        """Keeps grabbing frames from camera, rotates, and tells the tracking thread"""
         # First need to make sure something is actually being captured and ros running
         while self.running and rclpy.ok():
             if not self.cap or not self.cap.isOpened():
@@ -327,21 +302,18 @@ class BalloonTrackerNode(Node):
                 self.frame_cond.notify()  # Threading logic
 
     def expected_time_callback(self, msg):
-        """_summary_
+        """Stores the expected time from message from arm_move node
 
         Args:
-            msg (_type_): _description_
+            msg (geometry_msgs.msg.PointStamped): incoming message that contains the expected arrival time of arm.
         """
         # Get the message from arm_path for the time expected that the arm will arrive
         self.arm_expected_time = Time.from_msg(msg.header.stamp)
 
     # Publish the predicted intercept point
     def pub_target(self, frame_id="base_link"):
-        """_summary_"""
+        """Publishes the predicted intercept point of balloon"""
         pt_msg = PointStamped()  # Where info from
-        # pt_msg.header.stamp = (
-        #     self.impact_stamp + Duration(seconds=self.extra_time)
-        #     ).to_msg() # Time update - wll need to manually calculate time
         pt_msg.header.stamp = (
             Time.from_msg(self.impact_stamp) + Duration(seconds=self.extra_time)
         ).to_msg()
@@ -357,9 +329,15 @@ class BalloonTrackerNode(Node):
         # # else:
         # print("nothing")
 
-    # Now tie everything in together - the camera capture, filter, and prediciton
+    # Now tieing everying together for the camera capture, filter, and prediction
     def tracking_loop(self):
-        """_summary_"""
+        """Keeps track of the detected balloons, updates the Kalman filter, and publishes intercepts.
+
+        Waits for a new camera frame then can detect balloons in pixel space, projects into the robot coordiantes,
+        and uses this to update the Kalman filter. From there if the balloon is held at the top of camera frame it
+        will publish a pre-alignment pose (this ensures it has enough move time to also poke). Once the actual drop of
+        balloon is detected it predicts the interception point and timestamp. All of this is overlaid in UI thread.
+        """
 
         max_lost_in_sec = 0.60  # amount of time balloon is allowed to be not detected before just resetting, also for reset between consecutive drops
         y_strike_step = (
@@ -402,8 +380,6 @@ class BalloonTrackerNode(Node):
 
             F = get_F_3d(dt)
             Q = get_Q_3d(dt, accel_var=KALMAN_ACCEL_VAR)
-
-            # Homography now comes from other scripts
 
             # Detected balloons
             detection_list = detect_balloons(frame)
@@ -505,7 +481,7 @@ class BalloonTrackerNode(Node):
                             hit_pt, t_rem, _, _ = predict_intercept(
                                 self.x, y_strike=self.y_strike, current_time=current_sec
                             )
-                            if hit_pt is None or t_rem is None:
+                            if hit_pt is None and t_rem is not None:
                                 impact_ros_time = ros_time + Duration(
                                     seconds=float(t_rem)
                                 )
@@ -605,7 +581,7 @@ class BalloonTrackerNode(Node):
                     self.latest_display = display
 
     def destroy_node(self):
-        """_summary_"""
+        """Close the node cleanly"""
         self.running = False
         with self.frame_cond:
             self.frame_cond.notify_all()
@@ -619,16 +595,10 @@ class BalloonTrackerNode(Node):
 
 
 def main(args=None):
-    """_summary_
+    """Initializes and runs the BalloonTrackerNode, where the UI can also be initialized."""
 
-    Args:
-        args (_type_, optional): _description_. Defaults to None.
-    """
     rclpy.init(args=args)
     node = BalloonTrackerNode()
-
-    # Threading things I don't fully understand - need to look back at
-    # Premise is to keep it all going
     executor = SingleThreadedExecutor()
     executor.add_node(node)
     spin_thread = threading.Thread(target=executor.spin, daemon=True)
