@@ -1,15 +1,13 @@
-"""This file"""
+"""Kalman filter for balloon falling prediction"""
 
 # this code is adapted from https://github.com/comprobo25/recitation_examples/blob/main/kalman_filters
 
 import numpy as np
 import scipy as sp
 import math
-import matplotlib.pyplot as plt
+
 
 # Core functions
-
-
 def predict(x, P, F, Q):
     """Returns a prediction update for state and covariance according to process model."""
     xt = F @ x
@@ -127,30 +125,13 @@ def predict_intercept(
     px, py, pz, vx, vy, vz, ax_drag, ay_drag, az_drag = x_state
     future_path = []
 
-    # This is kinda sketch and needs to be explained in write-up
-
-    # cd = 0.47  # drag coefficient for a sphere
-    # rho_air = 1.225  # Air density (kg/m^3)
-    # radius_m = 0.14  # Balloon radius (m)
-    # area = np.pi * radius_m**2
-    # volume = (4.0 / 3.0) * np.pi * radius_m**3
-
-    # m_added = 0.5 * rho_air * volume  # Approximate balloon mass
-    # m_total = 0.004 + m_added  # Approximate balloon mass + added air mass (kg)
-
-    # g = -9.81  # Gravity (m/s^2)
-
-    # # Quadratic drag acceleration: a_drag = -(0.5 * rho * Cd * A / m_total) * |v| * v
-    # drag_factor = (0.5 * rho_air * cd * area) / m_total  # 1/m
-
     # Constants
     g = -9.82  # Gravity (m/s^2)
     v_terminal = (
         0.9144  # (m/s) - this is taken from approx. 3 ft/s from measurements taken
     )
-
     # TO DO: Explain drag and all in write-up
-    # Quadratic drag parameter - assuming mass to be negligble right now
+    # Quadratic drag parameter - assuming mass to be negligible right now
     kappa = abs(g) / (v_terminal**2)
 
     # From initial videos taken we approximated the balloons falling at roughly 3 ft/s which is now being assumed the terminal velocity
@@ -194,241 +175,8 @@ def predict_intercept(
 
     return None, None, None, np.array(future_path, dtype=np.float64)
 
-    # for t in np.arange(0.0, max_horizon, step_dt):
-    #     # Projection using current velocity & acceleration
-    #     # This math may be off because it is a balloon
-    #     fx = px + vx * t + 0.5 * ax * (t**2)
-    #     fy = py + vy * t + 0.5 * ay * (t**2)
-    #     fz = pz + vz * t + 0.5 * az * (t**2)
-    #     future_path.append([fx, fy, fz])
 
-    #     # Check if balloon has fallen down to or past the horizontal plane
-    #     if fy <= y_strike and t > 0:
-    #         return np.array([fx, y_strike, fz]), t, np.array(future_path)
-
-    # return None, None, np.array(future_path)
-
-
-# This is the neato code
-# def simulate_realworld_neato(sensor_var, process_var, vel=1.0, step=1, dt=1.):
-#     """Simulates the movement of a Neato and measurement in the world.
-#     Input:
-#         sensor_var
-#         process_var
-#         vel (float): velocity of the bot
-#         step (int): number of simulation snapshots
-#         dt (float): time delta between simulation snapshots
-#     Return:
-#         xs (array(float)): real positions
-#         zs (array(float)): observed positions
-#     """
-#     x = 0.  # initial position
-#     sensor_std = math.sqrt(sensor_var)  # compute sensor standard deviation from variance
-#     process_std = math.sqrt (process_var)  # compute process standard deviation from variance
-#     xs, zs = [] ,[]
-#     for i in range(step):
-#         v = vel + (np.random.randn() * process_std)
-#         x += v * dt  # simple velocity based update
-#         xs.append(x)
-#         zs.append(x + np.random.randn() * sensor_std)  # noise corrupted observation
-#     return np.array(xs), np.array(zs)
-
-# xs, zs = simulate_realworld_neato(0.2, 0.1, vel=1., step=10, dt=0.5)
-# plt.plot(xs, marker=".", ms=10, label="Real Path")
-# plt.plot(zs, linestyle="--", marker="*", ms=10, label="Observations")
-# plt.legend()
-# plt.show()
-
-
-# Instead of simulate_neato, here have simulate_balloon falling - I think this is okay
-def simulate_falling_balloon(
-    sensor_std_xy=0.015, sensor_std_z=0.03, dt=1 / 30.0, steps=45
-):
-    """
-    Simulate balloon dropping from above the robot.
-
-    Input:
-        sensor_std_xy
-        sensor_std_z
-        dt
-        steps (float)
-        velocity
-        position
-
-
-    Return:
-        true_xyz (array(float)): real positions
-        obs_xys (array(float)): observed positions
-
-
-    """
-    # Base of arm is position 0, 0, 0
-
-    pos = np.array(
-        [0.10, 1.30, 1.50]
-    )  # Start 0.45m in front of arm, 1.3m high, depth approximated (currently matches the simulator for video)
-    vel = np.array([0.05, 0.03, 0.00])  # Slight initial horizontal drift
-    g = -9.81  # gravity (m/s^2)
-
-    terminal_vel = 0.9144  # m/s (this is 3ft/s)
-
-    drag_coeff = (
-        abs(g) / terminal_vel
-    )  # this assumes constant speed in a fluid - also need to address in write-up
-
-    substeps = 30
-    sub_dt = dt / substeps
-
-    true_xyz, obs_xyz = [], []
-    for _ in range(steps):
-        for _ in range(
-            substeps
-        ):  # physics for another sub-step, this could help assuming 30 fps
-
-            acc = np.array(
-                [
-                    -drag_coeff * vel[0],
-                    g - drag_coeff * vel[1],
-                    -drag_coeff * vel[2],
-                ]
-            )
-            vel = vel + acc * sub_dt
-            pos = pos + vel * sub_dt
-        # camera noise
-        noise = np.array(
-            [
-                np.random.normal(0.0, sensor_std_xy),
-                np.random.normal(0.0, sensor_std_xy),
-                np.random.normal(0.0, sensor_std_z),
-            ]
-        )
-        true_xyz.append(pos.copy())
-        obs_xyz.append(pos + noise)
-
-    return np.array(true_xyz), np.array(obs_xyz)
-
-    # true_xyz, obs_xyz = [], []
-    # for _ in range(steps):
-    #     # Acceleration, velocity, and position including air drag
-    #     acc = np.array(
-    #         [-drag_coeff * vel[0], -drag_coeff * vel[1], g - drag_coeff * vel[2]]
-    #     )
-    #     vel = vel + acc * dt
-    #     pos = pos + vel * dt
-
-    #     # Noise (in meters)
-    #     noise = np.array(
-    #         [
-    #             np.random.randn() * sensor_std_xy,
-    #             np.random.randn() * sensor_std_xy,
-    #             np.random.randn() * sensor_std_z,
-    #         ]
-    #     )
-    #     true_xyz.append(pos.copy())
-    #     obs_xyz.append(pos + noise)
-
-    # return np.array(true_xyz), np.array(obs_xyz)
-
-
-# The changed main recursive loop
-
-if __name__ == "__main__":
-    dt = 1.0 / 30.0  # Basing this off of a camera frame rate - what is our actual??
-    y_strike = 0.25  # Height (m) where arm should intercept the balloon
-
-    # Simulated 3D camera detections
-    true_poses, observations = simulate_falling_balloon(dt=dt, steps=45)
-
-    # Ground-truth frame and time for comparison
-    hit_frames = np.where(true_poses[:, 1] <= y_strike)[0]  # AI
-    true_hit_time = hit_frames[0] * dt if len(hit_frames) > 0 else None  # AI
-
-    # Initialize 9D state using the first detection (this needs to be updated from Matthew's code!!!)
-    z0 = observations[0]
-    x = np.array(
-        [
-            z0[0],
-            z0[1],
-            z0[2],  # Initial [px, py, pz] from first frame
-            0.0,
-            -0.7, #Close to the termianl velocity
-            0.0,  # Initial [vx, vy, vz] guess
-            0.0,
-            0.0,  # Initial acceleration, now at 0 once ti reaches the terminal velocity
-            0.0,
-        ]
-    )
-
-    # 9x9 initial state covariance P (low uncertainty on initial pos, higher on vel/acc) - need to justify this
-    P = np.diag(
-        [
-            0.05,
-            0.05,
-            0.05,  # Position variance (m^2)
-            1.0,
-            1.0,
-            1.0,  # Velocity variance ((m/s)^2)
-            5.0,
-            5.0,
-            5.0,  # Acceleration variance ((m/s^2)^2)
-        ]
-    )
-
-    # System matrices - values may need to be changed to reflect real-world
-    F = get_F_3d(dt)
-    Q = get_Q_3d(dt, accel_var=2.0)
-    H = get_H_3d()
-    R = get_R_3d(
-        sensor_var_xy=0.015**2, sensor_var_z=0.03**2
-    )  # Camera measurement noise
-
-    x_filter = []
-    intercept_guesses = []
-
-    for step_idx, z in enumerate(observations):
-        now = step_idx * dt
-        x_predict, P_predict = predict(x, P, F, Q)
-        x, P = update(x_predict, P_predict, z, H, R)
-
-        hit_pt, t_rem, t_abs, _ = predict_intercept(
-            x, y_strike=y_strike, current_time=now
-        )
-        if hit_pt is not None and step_idx % 5 == 0:
-            print(
-                f"t={now:4.2f}s | Hit in {t_rem:4.2f}s (at t={t_abs:4.2f}s, "
-                f"true={true_hit_time:4.2f}s) | X={hit_pt[0]:.3f}m"
-            )
-    # Previous
-    # # Iterate through observations
-    # for step_idx, z in enumerate(observations):
-    #     now = step_idx * dt
-    #     # This is for the simulated, will need to change for live ROS2
-    #     x_predict, P_predict = predict(x, P, F, Q)
-    #     x, P = update(x_predict, P_predict, z, H, R)
-    #     x_filter.append(x.copy())
-
-    #     # Predicting where the balloon will cross horizontal plane
-    #     hit_pt, t_hit, future_path = predict_intercept(x, y_strike=y_strike)
-
-    #     if hit_pt is not None:
-    #         intercept_guesses.append((step_idx, hit_pt, t_hit))
-
-    # xf = np.array(x_filter)
-
-    # # Visualizing
-    # plt.figure(figsize=(10, 5))
-    # plt.plot(true_poses[:, 2], "k-", lw=2, label="True Balloon Z (m)")
-    # plt.plot(observations[:, 2], "r*", ms=6, alpha=0.6, label="Noisy Y (m)")
-    # plt.plot(xf[:, 2], "b-", lw=2, label="Kalman Filtered Y (m)")
-    # plt.axhline(
-    #     y_strike,
-    #     color="green",
-    #     linestyle="--",
-    #     label=f"Arm Strike Plane (y={y_strike}m)",
-    # )
-    # plt.xlabel("Camera Frame (30 Hz)")
-    # plt.ylabel("Height Y (meters)")
-    # plt.title("3D Kalman Filter: Falling Balloon Height & Intercept Plane")
-    # plt.legend()
-    # plt.grid(True)
-    # plt.show()
+# In previous code versions had simulate_falling_balloon, but essentially used the same physics.
+# For a while had a different script from which it was tested with just a video of a balloon falling.
+# Ultimately, this was all deleted once we ahd the integrated files.
+# Now this code is just here for the balloon_tracker_integrated to call upon functions.
