@@ -3,8 +3,12 @@ from .forward_kinematics import forward_kinematics, origin_transform, joint_moti
 
 def calculate_jacobian(robot, joint_angles):
     """calculate the jacobian matrix for the robot arm with the joint angles
-    joint_angles: matrix of the six joint angles
-    robot: robot arm with joint limiations and geometries
+
+    Args:
+        robot: robot arm with joint limiations and geometries
+        joint_angles: matrix of the six joint angles
+    Returns:
+        The jacobian matrix as a numpy array   
     """
 
     T = np.eye(4)

@@ -1,5 +1,4 @@
-"""node to calibrate the camera/world frame to the arm frame"""
-
+"""Node to calibrate the camera/world frame to the arm frame using AprilTag detection and checkerboard detection."""
 import os
 import time
 
@@ -49,6 +48,9 @@ SAVE_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
 
 
 class CalibrationNode(Node):
+    """Node to calibrate the camera/world frame to the arm frame
+    Publishes the transformation matrix and saves it to a file
+    """
     def __init__(self):
         super().__init__("calibration")
         self.point_pub = self.create_publisher(PointStamped, "/intercept_loc", 10)
@@ -80,12 +82,19 @@ class CalibrationNode(Node):
         return frame
 
     def wait(self, seconds):
-        """Wait while keeping the camera window updating."""
+        """Wait while keeping the camera window updating.
+        Args:
+            seconds: How long to wait in seconds"""
         end = time.time() + seconds
         while time.time() < end:
             self.read_frame()
 
     def send_point(self, x, y, z):
+        """Send a point to the arm_path node to move the arm to.
+        Args:
+            x: The x coordinate the arm should go to in the arm frame
+            y: The y coordinate the arm should go to in the arm frame
+            z: The z coordinate the arm should go to in the arm frame"""
         msg = PointStamped()
         msg.header.stamp = (
             self.get_clock().now() + Duration(seconds=MOVE_TIME)
@@ -97,6 +106,12 @@ class CalibrationNode(Node):
         print(f"Sent arm to ({x:.2f}, {y:.2f}, {z:.2f})")
 
     def run(self):
+        """Run the calibration process
+            1. Detect checkerboard and calculate homography
+            2. Move arm to each point and detect AprilTag to get world coordinates
+            3. Calculate arm to world homography
+            4. Publish transformation matrix and save to file
+        """
         # checkerboard to pixel to world
         H = None
         while H is None:
