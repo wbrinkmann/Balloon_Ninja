@@ -5,7 +5,6 @@ from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 
 from geometry_msgs.msg import PointStamped
-from sensor_msgs.msg import JointState
 
 from pymoveit2 import MoveIt2
 
@@ -49,8 +48,7 @@ class MoveArm(Node):
         self.reachable = False
 
         self.new_loc_sub = self.create_subscription(
-            PointStamped, "/calibration_loc," self.new_loc_process, 10
-        )
+            PointStamped, "/calibration_loc", self.new_loc_process, 10)
 
         self.get_logger().info("move arm node initialized")
 

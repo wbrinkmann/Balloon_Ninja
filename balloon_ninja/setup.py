@@ -29,16 +29,12 @@ setup(
     },
     entry_points={
         "console_scripts": [
-            "arm = balloon_ninja.arm:main",
-            "robot_frame_testing = balloon_ninja.robot_frame_testing:main",
-            "arm_path = balloon_ninja.arm_path:main",
             "balloon_tracker = balloon_ninja.balloon_tracker:main",
             "balloon_tracker_integrated = balloon_ninja.balloon_tracker_integrated:main",
             "camera = balloon_ninja.camera:main",
             "move_arm_calibration = balloon_ninja.move_arm_calibration:main",
             "calibration = balloon_ninja.calibration:main",
             "move_arm_tracking = balloon_ninja.move_arm_tracking:main",
-            "move_arm_new = balloon_ninja.move_arm_new:main",
         ],
     },
 )
