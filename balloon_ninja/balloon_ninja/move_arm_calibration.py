@@ -49,7 +49,7 @@ class MoveArm(Node):
         self.reachable = False
 
         self.new_loc_sub = self.create_subscription(
-            PointStamped, "/intercept_loc", self.new_loc_process, 10
+            PointStamped, "/calibration_loc," self.new_loc_process, 10
         )
 
         self.get_logger().info("move arm node initialized")

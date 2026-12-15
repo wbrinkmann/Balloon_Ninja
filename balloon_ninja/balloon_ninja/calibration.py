@@ -1,4 +1,5 @@
 """Node to calibrate the camera/world frame to the arm frame using AprilTag detection and checkerboard detection."""
+
 import os
 import time
 
@@ -51,9 +52,12 @@ class CalibrationNode(Node):
     """Node to calibrate the camera/world frame to the arm frame
     Publishes the transformation matrix and saves it to a file
     """
+
     def __init__(self):
         super().__init__("calibration")
-        self.point_pub = self.create_publisher(PointStamped, "/intercept_loc", 10)
+        self.point_pub = self.create_publisher(
+            PointStamped, "/calibration_loc", 10
+        )  # For move_arm_calibration
         self.matrix_pub = self.create_publisher(
             Float64MultiArray, "/transformation_matrix", 10
         )  # for /balloon_tracker
@@ -107,10 +111,10 @@ class CalibrationNode(Node):
 
     def run(self):
         """Run the calibration process
-            1. Detect checkerboard and calculate homography
-            2. Move arm to each point and detect AprilTag to get world coordinates
-            3. Calculate arm to world homography
-            4. Publish transformation matrix and save to file
+        1. Detect checkerboard and calculate homography
+        2. Move arm to each point and detect AprilTag to get world coordinates
+        3. Calculate arm to world homography
+        4. Publish transformation matrix and save to file
         """
         # checkerboard to pixel to world
         H = None
