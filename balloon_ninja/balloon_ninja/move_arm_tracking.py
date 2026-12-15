@@ -1,3 +1,6 @@
+"""arm movement node for balloon tracking and popping - does not use pymoveit2 path planning
+because that is not fast enough. Instead uses pymoveit2 inverse kinematics and sets a time
+for the path to complete and limits joint rotation to about 80 degrees."""
 import rclpy
 from rclpy.node import Node
 from builtin_interfaces.msg import Duration
@@ -10,13 +13,6 @@ from sensor_msgs.msg import JointState
 from pymoveit2 import MoveIt2
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 import math
-
-# This entire file is built off of the move_arm_calibration file
-# It used to be the same one, but unfortunately it was too slow for the actual tracking
-# Instead, we now use minimal moveit library and have modified other things for faster reaction time
-# This is NOT used for calibration because we bound the arm movements in this script
-# This is because we no longer do proper obstacle avoidance, like the table it is on here.
-
 
 class MoveArm(Node):
 
@@ -42,7 +38,7 @@ class MoveArm(Node):
             callback_group=ReentrantCallbackGroup(),
         )
 
-        self.offset_time = 350_000_000  # slight arrival delay, variable to tune, initial at 800_000_000
+        self.offset_time = 350_000_000  # slight arrival delay, variable to tune, initial at 80_000_000
 
         # self.orientation = [0,0.7071,0,0.7071] # quaternion of the poker position - gripper is vertical
         self.orientation = [0.5, 0.5, 0.5, 0.5]  # gripper is horizontal
@@ -63,7 +59,7 @@ class MoveArm(Node):
         self.poke_thrust_time = 0.20  # seconds for forward poke
 
         self.final_location = None
-        self.sub_final_location = None
+        self.staging_location = None
         # self.sub_final_reached = False
         # self.poked = False
         self.intercept_time = None
@@ -115,6 +111,10 @@ class MoveArm(Node):
         self.create_timer(0.05, self.control_loop)
 
     def joint_state_cb(self, msg: JointState):
+        """callback function for when the joint state of the robot is published
+        Args: 
+            msg: JointState message from the arm
+        """
         if not msg.name or not msg.position:
             return
         # Unpack the message
@@ -127,30 +127,35 @@ class MoveArm(Node):
     # Adding in the start_joint_States allows us to tell the solver to pick the solution closest to current pose without too much extra movement
     # We aren't actually fully getting rid of the moveit just not passing it through twice which is what we were doing before
     def solve_seeded_ik(self, position, seed_joints=None):
-        # seeding is just giving the robot plannar the intiial configuration
+        """Solves inverse kinematics using pymoveit2 for a given position 
+        and tries to keep it as close as possible to the given seed_joint. 
+        set to be the current joint configuration if no seed is given. 
+        Also filters through the given ik solutions, adjusting angles
+        so they do not wrap and rejecting solutions with a large change.
+        
+        Args:
+            position: array [x, y, z] representing where the end effector should end up
+            seed_joints: array of the joint angles which the ik formula should start calculating from
+            """
+        # seeding is just giving the robot planer the intiial configuration. 
+        # set to be current joints if nothing is given
         seed = seed_joints if seed_joints is not None else self.current_joints
+
         # where the joint state is starting
         start_js = None
         if seed is not None:
             start_js = JointState()
             start_js.name = list(self.joint_names)
             start_js.position = list(seed)
-        # hoping for minimal joint moves
+
         solution = self.moveit.compute_ik(
             position=position,
             quat_xyzw=self.orientation,
             ik_link_name="tool_frame",
             start_joint_state=start_js,
         )
-        # # otherwise fallback plan if near limit
-        # if (solution is None or not solution.position) and start_js is not None:
-        #     solution = self.moveit.compute_ik(
-        #         position=position,
-        #         quat_xyzw=self.orientation,
-        #         ik_link_name="tool_frame",
-        #         start_joint_state=None,
-        #     )
 
+        # if solution does not exist return None
         if solution is None or not solution.position:
             return None
 
@@ -158,18 +163,19 @@ class MoveArm(Node):
         ik_map = dict(zip(solution.name, solution.position))
         if not all(j in ik_map for j in self.joint_names):
             return None
-        # return [ik_map[j] for j in self.joint_names]
+
         raw_joints = [ik_map[j] for j in self.joint_names]
 
-        # Unwrap continuous joint so it does not spin
+        # filters
         ref = seed if seed is not None else self.current_joints
         if ref is not None:
+            # adjust joint angles so they don't wrap
             raw_joints = [
                 q_ref + ((q_sol - q_ref + math.pi) % (2.0 * math.pi) - math.pi)
                 for q_sol, q_ref in zip(raw_joints, ref)
             ]
 
-            # No sudden elbow or joint moves after the initial
+            # filters out large joint movements
             if (
                 self.initialized_pose
                 and max(abs(t - c) for t, c in zip(raw_joints, ref)) > 1.4
@@ -179,24 +185,41 @@ class MoveArm(Node):
 
         return raw_joints
 
-    # Travel duration needs to be computed so it's safe
-    # Have taken out MoveIt's plannar that typically has timestamps to waypoints
+    # Because we are not using Moveit to generate a path plan, we need to calculate 
+    # the segment duration for the arm to move into position
     def compute_segment_duration(
         self, start_joints, end_joints, min_sec: float
     ) -> float:
+        """computes the time duration of the segment between the given 
+        start and end joints
+        
+        Args: 
+            start_joints: starting joint positions for the segment
+            end_joints: ending joint positions for the segment
+            min_sec: the minimum seconds that the segment should take 
+            
+        Returns:
+            A float of how long the segment should take in seconds."""
         if start_joints is None:
             return max(min_sec, 0.60)
         max_delta = max(abs(t - c) for t, c in zip(end_joints, start_joints))
         # largest angle change / max joint speed
         return max(
             min_sec, max_delta / self.max_joint_speed
-        )  # No joint should go over 0.9 rad/s
+        )  # No joint's average speed should go over 0.9 rad/s
 
     # Single JointTrajectoryPoint message - avoids repetition which was eating up time
     def make_point(self, joints, time_sec: float) -> JointTrajectoryPoint:
+        """Makes a joint trajectory point object, sets velocities to zero so
+        that when it starts a new path it is stopped. otherwise joint velocities
+        are derived from the time given for the joint to reach its new joint state
+        
+        Args:
+            joints: matrix of joint angles in radians that the robot should move to
+            time_sec: time in seconds of the expected time it should take for the robot
+                to get to this point. not necessarily always achieved."""
         pt = JointTrajectoryPoint()
         pt.positions = [float(q) for q in joints]
-        # Lesson learned in making sure that there are smooth stops and reversals otherwise Kinova arm shuts down
         pt.velocities = [0.0] * len(self.joint_names)
         sec = int(time_sec)
         nanosec = int((time_sec - sec) * 1_000_000_000)
@@ -204,8 +227,10 @@ class MoveArm(Node):
         return pt
 
     def new_loc_process(self, msg):
-        """recieve and process interception location and time"""
-        # current = self.moveit.compute_fk()
+        """recieve and process interception location and time
+        
+        Args: 
+            msg: message from /intercept_loc subscriber"""
 
         # checks if previous target has been reached before processing next location
         # or if the target is not reachable, process new point and time.
@@ -214,48 +239,26 @@ class MoveArm(Node):
             self.get_logger().error("Currently poking")
             return
 
-        self.calibration = msg.header.frame_id == "calibration"
         # Send pre_align while balloon held at the top
         is_prealign = msg.header.frame_id == "pre_align"
 
-        # self.current_pose = [p.x, p.y, p.z]
-        # self.orientation = [q.x, q.y, q.z, q.w] # should be changed - but initial one is not valid
-        if self.calibration:
-            self.final_location = [msg.point.x, msg.point.y, msg.point.z]
-        else:
-            # These bounds keep the arm above the table because tryint to bypass MoveIt's collision avoidance
-            self.final_location = [
-                max(0.22, min(0.44, msg.point.x - self.tip_offset)),
-                max(-0.22, min(0.22, msg.point.y)),
-                max(0.30, min(0.58, msg.point.z)),
-            ]
-        # self.sub_final_location = [
-        #     msg.point.x - self.poking_offset,
-        #     msg.point.y,
-        #     msg.point.z,
-        # ]
-        self.sub_final_location = [
+        # staging_location is the location right before the poke.
+        self.staging_location = [
             max(0.18, self.final_location[0] - self.poke_offset),
             self.final_location[1],
             self.final_location[2],
         ]
-        # self.intercept_time = (
-        #     msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
-        # )
-        # self.sub_final_reached = False
-        # self.poked = False
 
         current_time = self.get_clock().now().nanoseconds
 
         # Have decided to add in the pre-align mode which while holding balloon at the top of camera view before dropping
-        # it allows the arm to go to sub_final_location without self.busy being True
+        # it allows the arm to go to staging_location without self.busy being True
         # Then once detects balloon moving, the poke can happen without the arm really having to move sideways again
-
         if is_prealign:
             # Max once every 0.4s so the arm doesn't throw errors
             if current_time - self.last_prealign_ns < 400_000_000:
                 return
-            staging_joints = self.solve_seeded_ik(self.sub_final_location)
+            staging_joints = self.solve_seeded_ik(self.staging_location)
             if staging_joints is not None:
                 # Have to account for small movements which need to just be ignored unfortunately
                 # #nooverwhelming the robot haha
@@ -279,7 +282,6 @@ class MoveArm(Node):
         self.intercept_time = (
             msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
         )
-        # no longer using compute_fk() + moveit.paln()
         traj_info = self.find_paths(current_time)
         if traj_info is None:
             return
@@ -315,16 +317,18 @@ class MoveArm(Node):
         self.busy = True
         self.reset_at_ns = (
             current_time + int(retract_arrival_sec * 1_000_000_000) + 200_000_000
-        )
+        ) # dont reset until 2 seconds agter it has retracted back to its staged position
         self.traj_pub.publish(self.movement_trajectory)
 
         self.get_logger().info(
-            f"POKE SEQUENCE -> stage {[round(v, 2) for v in self.sub_final_location]} @ {stage_arrival_sec:.2f}s, "
+            f"POKE SEQUENCE -> stage {[round(v, 2) for v in self.staging_location]} @ {stage_arrival_sec:.2f}s, "
             f"thrust {[round(v, 2) for v in self.final_location]} @ {poke_arrival_sec:.2f}s"
         )
 
     def publish_expected_time(self):
-        """publish expected time that the arm will be in position to poke the balloon"""
+        """publish a point stamped of the expected time that the arm 
+        will be in position to poke the balloon
+        Args: none, Returns: None"""
         point_msg = PointStamped()
 
         point_msg.header.stamp.sec, point_msg.header.stamp.nanosec = divmod(
@@ -341,11 +345,24 @@ class MoveArm(Node):
         self.get_logger().info("expected time msg published")
 
     def find_paths(self, current_time: int):
-        """find and return movement path and poke path"""
-        staging_joints = self.solve_seeded_ik(self.sub_final_location)
+        """Solve the ik and find joint positions, compute segment durations,
+        and create a JointTrajectory object of each of the points:
+        staging, striked, and back to staging (retracted).
+        
+        Args: 
+            current_time: integer of time in nanoseconds
+            
+        Returns:
+            traj: JointTrajectory object including each of the 3 points and
+                the joint positions they should go to alongs with how long it should take
+            stage_arrival_sec: float of seconds when it is expected to be staged
+            poke_arrival_sec: float of seconds when it is expected to be poked
+            retract_arrival_sec: float of seconds when it is expected to be retracted
+        """
+        staging_joints = self.solve_seeded_ik(self.staging_location)
         if staging_joints is None:
             self.get_logger().warning(
-                f"Staging IK failed for {self.sub_final_location}"
+                f"Staging IK failed for {self.staging_location}"
             )
             return None
 
@@ -382,24 +399,10 @@ class MoveArm(Node):
 
         return traj, stage_arrival_sec, poke_arrival_sec, retract_arrival_sec
 
-    def get_duration(self, path):
-        """find how long a given path will take in nanoseconds"""
-        t = path.points[-1].time_from_start
-        print(f"expected:time: {t}")
-        return t.sec * 1_000_000_000 + t.nanosec
-
-    def execute_and_wait(self, trajectory):
-        """execute trajectory and wait until it is done"""
-        submitted = self.moveit.execute(trajectory)
-
-        if submitted is False:
-            return False
-
-        return self.moveit.wait_until_executed()
-
     def control_loop(self):
         """checks which movement trajectory the robot should take if any
-        and sends the movement command"""
+        and sends the movement command
+        Args: None, Returns: None"""
         # Start move and have arm move to center
         if not self.initialized_pose and self.current_joints is not None:
             ready_joints = self.solve_seeded_ik(self.ready_pose)
