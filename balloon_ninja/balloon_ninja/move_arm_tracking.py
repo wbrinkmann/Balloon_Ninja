@@ -53,6 +53,7 @@ class MoveArm(Node):
             0.00,
             0.42,
         ]  # get into the position to then eb able to poke when balloon falls
+        # self.ready_pose = [0.35 - self.poke_offset, 0.00, 0.42]
 
         # Need to keep somewhat safe limits because otherwise trigger errors with Kinova arm
         # self.poking_offset = 0.3  # meters
@@ -141,14 +142,14 @@ class MoveArm(Node):
             ik_link_name="tool_frame",
             start_joint_state=start_js,
         )
-        # otherwise fallback plan if near limit
-        if (solution is None or not solution.position) and start_js is not None:
-            solution = self.moveit.compute_ik(
-                position=position,
-                quat_xyzw=self.orientation,
-                ik_link_name="tool_frame",
-                start_joint_state=None,
-            )
+        # # otherwise fallback plan if near limit
+        # if (solution is None or not solution.position) and start_js is not None:
+        #     solution = self.moveit.compute_ik(
+        #         position=position,
+        #         quat_xyzw=self.orientation,
+        #         ik_link_name="tool_frame",
+        #         start_joint_state=None,
+        #     )
 
         if solution is None or not solution.position:
             return None
@@ -167,6 +168,14 @@ class MoveArm(Node):
                 q_ref + ((q_sol - q_ref + math.pi) % (2.0 * math.pi) - math.pi)
                 for q_sol, q_ref in zip(raw_joints, ref)
             ]
+
+            # No sudden elbow or joint moves after the initial
+            if (
+                self.initialized_pose
+                and max(abs(t - c) for t, c in zip(raw_joints, ref)) > 1.4
+            ):
+                self.get_logger().warning("Rejected the joint potentially pinching")
+                return None
 
         return raw_joints
 
