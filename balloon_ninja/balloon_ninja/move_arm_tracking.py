@@ -239,6 +239,13 @@ class MoveArm(Node):
             self.get_logger().error("Currently poking")
             return
 
+        # These bounds keep the arm above the table because tryint to bypass MoveIt's collision avoidance
+        self.final_location = [
+            max(0.22, min(0.44, msg.point.x - self.tip_offset)),
+            max(-0.22, min(0.22, msg.point.y)),
+            max(0.30, min(0.58, msg.point.z)),
+        ]
+
         # Send pre_align while balloon held at the top
         is_prealign = msg.header.frame_id == "pre_align"
 
