@@ -1,12 +1,11 @@
-# File to detect balloons using openCV
 
+"""Detect balloons by color using HSV masks and contour-based circle estimates."""
 import cv2
 import numpy as np
 
 
 # Color list and hsv bounds will be tuned during testing
 # At the top of file to access easily
-# All usable colors: red, blue, green, purple, pink
 color_list = ("red","blue","purple")
 
 def get_hsv_bounds(color):
@@ -54,7 +53,8 @@ def detect_balloon_color(image,color):
         image: Image to detect color
         color: The desired color to detect
     Returns:
-        The circle center coordinates and radius of the largest color blob
+        The circle center coordinates and radius of the largest color blob 
+        or None
     """
     # Check color input using the HSV ranges for those colors
     hsv_low, hsv_high = get_hsv_bounds(color)
@@ -83,7 +83,7 @@ def detect_balloons(image):
     Args:
         image: The image to detect all balloons in
     Returns:
-        detect_list: The list of detections as (u,v,radius)
+        detect_list: The list of detections as ((u,v,radius),color) entries
     """
     # List of detections to use
     detection_list = []

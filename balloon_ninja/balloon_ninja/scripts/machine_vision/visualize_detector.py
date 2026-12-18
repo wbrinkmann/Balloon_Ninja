@@ -1,5 +1,6 @@
-# Script for live visualization of balloon detecting.
-# howtorun.md for run instructions
+"""Run live balloon and AprilTag visualization with interactive checkerboard calibration.
+See howtorun.md for launch instructions.
+"""
 
 from .detect_balloon import detect_balloons
 from .visualizations import *
@@ -8,6 +9,24 @@ from .arm_calibration import *
 import cv2
 
 def main(): 
+    """
+    Display live camera detections and handle interactive calibration controls.
+
+    Opens /dev/video0 and displays balloon and AprilTag detections. Once
+    calibrated, also displays their positions in world coordinates.
+
+    Controls:
+        c: Calibrate pixel-to-world coordinates using the visible checkerboard.
+        r: Reset the checkerboard calibration.
+        t: Store the first detected AprilTag's world position when calibrated.
+        q: Quit the live view.
+
+    Releases the camera and closes OpenCV windows when the display loop exits.
+
+    Raises:
+        RuntimeError: If the camera cannot be opened or homography estimation fails.
+    
+    """
     # video0 is computer webcam, video4 is external camera
     tag_coordinate_list = []
     source = "/dev/video0"

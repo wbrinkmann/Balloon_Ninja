@@ -1,5 +1,4 @@
-# File for all live-view visualizations
-
+"""Draw balloon detections, checkerboard corners, and AprilTags on camera frames."""
 import cv2
 from .coordinate_plane import CHECKERBOARD
 from .coordinate_plane import *
@@ -7,7 +6,14 @@ from .arm_calibration import *
 
 # Drawing balloon detections
 def draw_balloons(display, detection_list, H=None):
-    """Draw balloon outlines, centers, and detection information."""
+    """Draw balloon outlines, centers, and detection information.
+    Args:
+        display: The frame to draw balloon detections on
+        detection_list: List of detected balloons with center, radius, and color
+        H: The homography matrix for pixel-to-world conversions
+    Returns:
+        display: The frame with balloon detections and information drawn
+    """
     balloon_num = 0
     # For each balloon detected
     for detection in detection_list:
@@ -58,14 +64,28 @@ def draw_balloons(display, detection_list, H=None):
 
 # Draw detected checkerboard
 def draw_checkerboard(display, corners):
-    """Draw the detected checkerboard corners."""
+    """Draw the detected checkerboard corners.
+    Args:
+        display: The frame to draw checkerboard corners on
+        corners: The detected pixel coordinates of the checkerboard corners
+    Returns:
+        display: The frame with checkerboard corners drawn
+    """
     if corners is not None:
         cv2.drawChessboardCorners(display, CHECKERBOARD, corners, True)
     return display
 
-
+# Draw detected apriltag
 def draw_apriltag(display, corners, ids, H):
-    """Draw detected apriltag corners"""
+    """Draw detected AprilTag corners and world coordinates.
+    Args:
+        display: The frame to draw AprilTag detections on
+        corners: The detected pixel coordinates of the AprilTag corners
+        ids: The IDs of the detected AprilTags
+        H: The homography matrix for pixel-to-world conversions
+    Returns:
+        display: The frame with AprilTag detections and world coordinates drawn
+    """
     if corners and ids is not None:
         cv2.aruco.drawDetectedMarkers(display, corners, ids)
         if H is not None:
@@ -75,12 +95,3 @@ def draw_apriltag(display, corners, ids, H):
                 display, text, (10, 200), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2
             )
     return display
-
-
-def draw_text(display, text, pos, color=(0, 255, 0)):
-    # Text format
-    font = cv2.FONT_HERSHEY_SIMPLEX
-
-    cv2.putText(display, text, pos, cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
-    if background:
-        (text_w, text_h), baseline = cv2.getTextSize(text, font, font_scale, thickness)
