@@ -14,20 +14,23 @@ launch moveit node
 
         ros2 launch kinova_gen3_lite_moveit_config move_group.launch.py
 
-download pymoveit2 https://github.com/AndrejOrsula/pymoveit2 
+If not downloaded already, download pymoveit2 https://github.com/AndrejOrsula/pymoveit2 
 
         pip install pymoveit2
 
-for physical arm: 
+Connect to physical arm: 
 
         ros2 launch kortex_bringup gen3_lite.launch.py robot_ip:=192.168.1.10 
 
         
-for sim: 
+connect to sim: 
 
         ros2 launch kortex_bringup gen3_lite.launch.py robot_ip:=yyy.yyy.yyy.yyy use_fake_hardware:=true
 
+## How to Run
+To run bag files, connect to the sim and play the bag file you want to run. 
 
+        ros2 bag play <name>
 
 ## 1_sim
 12/9 - records simulation of points being sent to arm. very jittery but sim works. also starts from zero position

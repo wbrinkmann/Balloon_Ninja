@@ -130,6 +130,7 @@ https://templatemo.com/tm-599-noir-fashion
             <p>
                 For initial arm testing, we used the existing Kinova startup sim in RViz. This allowed us to see that our own inverse kinematics code was working, but it wasn’t creating a path. During this stage, we also created bag files of the sim vs. the real robot to see what was going on, shown by bags <code>1_sim</code> and <code>2_real</code>. Bag files in combination with watching the simulator in RViz were what made us realize we were missing a path planning component. Once we figured this out, we tried using AI to fix our path planning algorithm. This still didn’t work, as shown in bag <code>3_real</code>. Finally, we switched to MoveIt. This made the arm a lot smoother, recorded in <code>4_sim</code>.
             </p>
+            <p>Bag files and how to run them can be found in our <a href="https://github.com/wbrinkmann/Balloon_Ninja/tree/main/bags">repo</a>.</p>
             <p>
                 Once we moved to MoveIt and had the path planning down, we stopped recording bag files and using the sim to test. This is because the balloon drop did not have a simulation component. So we tested on the actual robot arm, making sure that we had a clear area and a finger on the power button in case something went wrong.
             </p>
