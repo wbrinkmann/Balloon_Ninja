@@ -748,7 +748,7 @@ nav.scrolled {
 .carousel-slide img {
 	width: 100%;
 	height: 100%;
-	object-fit: cover;
+	object-fit: contain;
 }
 
 .carousel-indicators {
@@ -907,6 +907,17 @@ nav.scrolled {
 .section-header {
 	text-align: center;
 	margin-bottom: 60px;
+}
+
+.demo-media {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+}
+
+.demo-media img {
+	max-width: 100%;
+	height: auto;
 }
 
 .section-title {
@@ -1153,6 +1164,7 @@ nav.scrolled {
 	border: 1px solid rgba(255, 255, 255, 0.05);
 	border-radius: 8px;
 	text-align: center;
+	text-decoration: none;
 	transition: all 0.3s ease;
 }
 
@@ -1195,6 +1207,11 @@ nav.scrolled {
 	background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
 }
 
+.featured-image {
+	width: 100%;
+	height: 100%;
+}
+
 .featured-image-grid {
 	display: grid;
 	grid-template-columns: 2fr 1fr;
@@ -1204,6 +1221,8 @@ nav.scrolled {
 }
 
 .featured-img {
+	width: 100%;
+	height: 100%;
 	background: linear-gradient(45deg, #333, #222);
 	display: flex;
 	align-items: center;
@@ -1218,7 +1237,7 @@ nav.scrolled {
 .featured-img img {
 	width: 100%;
 	height: 100%;
-	object-fit: cover;
+	object-fit: contain;
 	transition: transform 0.3s ease;
 }
 
@@ -1406,6 +1425,16 @@ nav.scrolled {
 	margin: 32px 0;
 }
 
+.testing-angle-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.testing-angle-grid figcaption {
+	grid-column: 1 / -1;
+}
+
 .milestone-section figure > img,
 .milestone-section figure > video {
 	display: block;
@@ -1421,11 +1450,32 @@ nav.scrolled {
 	background: #000;
 }
 
+.milestone-section figure.testing-angle-grid > img {
+	width: 100%;
+	height: auto;
+	margin: 0;
+	object-fit: contain;
+}
+
+.milestone-section figure.testing-angle-grid {
+	align-items: start;
+}
+
 .milestone-section figcaption {
 	color: inherit;
 	font-size: 14px;
 	line-height: 1.6;
 	text-align: center;
+}
+
+@media (max-width: 700px) {
+	.testing-angle-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.milestone-section figure.testing-angle-grid > img {
+		height: auto;
+	}
 }
 
 .milestone-image-placeholder {

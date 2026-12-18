@@ -40,7 +40,7 @@ https://templatemo.com/tm-599-noir-fashion
         }
 
         // Start automatic slideshow
-        if (slides.length > 0) {
+        if (slides.length > 1) {
             startSlideShow();
             
             // Manual navigation via indicators
