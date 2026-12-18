@@ -35,12 +35,12 @@ depth = 0.35
 # y is horizontal direction
 ARM_POINTS = [
     (depth, 0.30, 0.55),
-    (depth, 0.20, 0.25),
+    (depth, 0.20, 0.35),
     (depth, 0.10, 0.55),
-    (depth, -0.10, 0.15),
+    # (depth, -0.10, 0.15),
     # (0.30, -0.20, 0.65),
     # (0.30, -0.30, 0.65),
-    (depth, -0.20, 0.45),
+    # (depth, -0.20, 0.45),
     (depth, -0.30, 0.45),
 ]
 MOVE_TIME = 10.0  # seconds to wait for the arm to reach each point
