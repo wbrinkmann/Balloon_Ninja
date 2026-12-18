@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Proposal | Balloon Ninja</title>
+    <link rel="stylesheet" href="templatemo-noir-fashion.css">
+<!-- 
+TemplateMo 599 Noir Fashion
+https://templatemo.com/tm-599-noir-fashion
+-->
+</head>
+<body data-active-nav="docs">
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="#home" class="logo-link">
+                <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#fff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#ff3366;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,10 20,50 50,90 80,50" fill="none" stroke="url(#logoGrad)" stroke-width="3"/>
+                    <circle cx="50" cy="50" r="5" fill="url(#logoGrad)"/>
+                </svg>
+                <span class="logo-text">Balloon Ninja</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li class="nav-dropdown">
+                    <a href="#docs" class="nav-link active">Docs</a>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                    </ul>
+                </li>
+                <li><a href="team.html" class="nav-link">Team</a></li>
+                <li><a href="https://github.com/wbrinkmann/Balloon_Ninja" class="nav-cta">Github</a></li>
+            </ul>
+            <div class="menu-toggle" id="menuToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-nav" id="mobileNav">
+        <ul class="mobile-nav-links">
+            <li><a href="#home">Home</a></li>
+            <li>
+                <details class="nav-dropdown mobile-nav-dropdown">
+                    <summary>Docs</summary>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                    </ul>
+                </details>
+            </li>
+            <li><a href="team.html">Team</a></li>
+            <li><a href="https://github.com/wbrinkmann/Balloon_Ninja">Github</a></li>
+        </ul>
+    </div>
+
+    <main class="milestone-document" id="home">
+        <header class="section-header milestone-document-header" id="docs">
+            <h1 class="section-title">Project Proposal</h1>
+            <p class="section-subtitle">Balloon Ninja | Computational Robotics</p>
+        </header>
+
+        <section class="milestone-section">
+            <h3>What is the main idea of the project?</h3>
+    <ul>
+    <li>We want to utilize machine vision to detect a balloon, mathematically predict its trajectory, and create an algorithm to have the robot arm move to the predicted position and pop the balloon. The stretch/complete idea is to have something very similar to fruit ninja where the arm is able to pop multiple balloons viewed by the camera.</li>
+    </ul>
+
+    <h3>What is the motivation for this project?</h3>
+    <ul>
+    <li>We all need some whimsy in our lives and drawing back on a childhood favorite game was a fun concept idea. We all united under this initial idea and then as we explored the feasibility and concepts needed we found a large interest in the overlap. As all of us wish to pursue working with a physical robot, in specific the robotic arm, this project idea both satisfied a whimsical fun application and our learning objectives (outlined below).</li>
+    <li>This project is not directly applicable to the real world, however, the concepts which will be learned and the robotics arm manipulation are translatable to real world applications. This robot looks at finding a moving object, similarly in an orchard an apple may be swaying and a robot needs to pick it. Here, we are not picking, but the tracking and moving of the robot arm is similar. This can also be said for a manufacturing floor where as an item moves across the floor, a robot may need to identify it and pick it, similar to this project's intentions.</li>
+    </ul>
+
+    <h3>What topics will you explore, and what will you generate? What frameworks / algorithms are you planning to explore?</h3>
+    <ul>
+    <li>We will be exploring inverse kinematics to find what angle to move the arm to be able to pop the balloon
+        <ul>
+        <li>We will look into reinforcement learning to get the arm to move in an optimal (as fast as possible) path so that it can pop the most balloons.</li>
+        </ul>
+    </li>
+    <li>Object detection - potentially combining color and shape detection (OpenCV functions)</li>
+    <li>Trajectory mapping - Kalman filter?</li>
+    <li>ROS2</li>
+    <li>Reinforcement learning</li>
+    </ul>
+
+    <h3>What is your MVP? What are your stretch goals?</h3>
+    <ul>
+    <li>The MVP will include a balloon being released from above the robot, it floating down, and the robot making a mark with a sharpie on it as it descends. Marker should poke it out of the “plane” that the balloons are moving in.</li>
+    <li>Stretch goals (ranked in order of implementation preference):
+        <ul>
+        <li>Using a needle to pop the balloon (for safety purposes everyone in the room will be required to wear safety glasses)</li>
+        <li>Balloons being thrown up (like in fruit ninja fruits are thrown up and then fall down)</li>
+        <li>Identify multiple balloons, different colors can be different points.</li>
+        <li>Being able to identify “bombs” or items thrown in that shouldn’t be popped. This may be achieved by using different balloon colors and only ‘targeting’ certain colors, or by including a stress ball or ballpit ball as distractors.</li>
+        <li>Using a knife to pop the balloon, like a slash. (yes, we promise to first write a safety protocol)</li>
+        </ul>
+    </li>
+    </ul>
+
+    <h2>Team Roles &amp; Initial Responsibilities</h2>
+
+    <h3>Matthew</h3>
+    <ul>
+    <li>Detection and live tracking of multiple balloons of various colors
+        <ul>
+        <li><strong>Stretch:</strong> Potentially detecting specific types of balloons and assigning them point values</li>
+        </ul>
+    </li>
+    <li>Visualizers</li>
+    </ul>
+
+    <h3>Wynona</h3>
+    <ul>
+    <li>Balloon trajectory and tracking</li>
+    <li>From OpenCV into math of tracking</li>
+    <li>Reinforcement learning</li>
+    <li>Initial website creation</li>
+    </ul>
+
+    <h3>Ellie</h3>
+    <ul>
+    <li>How to deal with balloon-to-robot data and publishing</li>
+    <li>Arm or balloon mapping</li>
+    <li>Reinforcement learning to decide optimal arm path</li>
+    </ul>
+
+    <h3>Avani</h3>
+    <ul>
+    <li>Arm path mapping</li>
+    <li>Inverse kinematics</li>
+    <li>Learning reinforcement learning and implementing it</li>
+    </ul>
+        </section>
+    </main>
+
+    <footer>
+        
+        <div class="footer-bottom">
+            <p>&copy; Balloon Ninja. All rights reserved.</p>
+            
+        </div>
+    </footer>
+
+    <script src="templatemo-noir-scripts.js"></script>
+</body>
+</html>

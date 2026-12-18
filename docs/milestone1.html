@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Milestone 1 | Balloon Ninja</title>
+    <link rel="stylesheet" href="templatemo-noir-fashion.css">
+<!-- 
+TemplateMo 599 Noir Fashion
+https://templatemo.com/tm-599-noir-fashion
+-->
+</head>
+<body>
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="#home" class="logo-link">
+                <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#fff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#ff3366;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,10 20,50 50,90 80,50" fill="none" stroke="url(#logoGrad)" stroke-width="3"/>
+                    <circle cx="50" cy="50" r="5" fill="url(#logoGrad)"/>
+                </svg>
+                <span class="logo-text">Balloon Ninja</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li class="nav-dropdown">
+                    <a href="#docs" class="nav-link active">Docs</a>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                    </ul>
+                </li>
+                <li><a href="team.html" class="nav-link">Team</a></li>
+                <li><a href="https://github.com/wbrinkmann/Balloon_Ninja" class="nav-cta">Github</a></li>
+            </ul>
+            <div class="menu-toggle" id="menuToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-nav" id="mobileNav">
+        <ul class="mobile-nav-links">
+            <li><a href="#home">Home</a></li>
+            <li>
+                <details class="nav-dropdown mobile-nav-dropdown">
+                    <summary>Docs</summary>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                    </ul>
+                </details>
+            </li>
+            <li><a href="team.html">Team</a></li>
+            <li><a href="https://github.com/wbrinkmann/Balloon_Ninja">Github</a></li>
+        </ul>
+    </div>
+
+    <main class="milestone-document" id="home">
+        <header class="section-header milestone-document-header" id="docs">
+            <h1 class="section-title">Milestone 1 Update</h1>
+            <p class="section-subtitle">November 22, 2026</p>
+        </header>
+
+        <section class="milestone-section">
+            <p>This is the first update to our ENGR3590 Computational Robotics Final Project. This project is inspired by the Fruit Ninja by HalfBrick Studios game and explores various concepts such as planning, inverse kinematics, and machine vision. The project will use the Kinova robotic arm and camera to intercept falling balloons. This is the Minimum Viable Product (MVP), and the full description can be found under the Project Proposal Tab.</p>
+            <p>For this milestone we had a few specific goals that we want to highlight below, corresponding to the main sub-divisions we have identified for this project: machine vision, balloon trajectory, and arm mapping and control.</p>
+            
+        </section>
+
+        <section class="milestone-section">
+            <h2>Milestone 1 Goals &amp; Accomplishments</h2>
+            <ol>
+    <li>
+        <strong>Goal:</strong> Start using a robot arm and learn ranges, poking, speed and accuracy to later incorporate that understanding into the project itself.
+        <ul>
+        <li><strong>Accomplished:</strong> We successfully identified which available robotic arm we would use (Kinova), connected the arm with ROS2, used a joystick controller to teleoperate the arm and communicated with it through ROS2. We have also written the setup file which can be found in our GitHub repository. Below is a video of the working arm.</li>
+        </ul>
+        <video controls>
+        <source src="assets/Mileston1_assets/RobotArmWorking_Milestone1.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+        </video>
+    </li>
+
+    <li>
+        <strong>Goal:</strong> Detect one and track one balloon with a live video stream using computer vision.
+        <ul>
+        <li><strong>Accomplished:</strong> Tracking multiple balloons of various colors at once has been implemented. After research we decided that as long as the HSV ranges are kept strict and low detection radii are filtered out, color detection is good enough for detecting balloons. The only current limitation of color tracking is that HSV ranges have to be tuned if, when moving between work environments, the lighting strongly differs. Below is a video demonstrating our current implementation.</li>
+        </ul>
+        <video controls>
+        <source src="assets/Mileston1_assets/BalloonTracking_Milestone1.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+        </video>
+    </li>
+
+    <li>
+        <strong>Goal:</strong> Research and determine next steps for balloon and arm trajectory.
+        <ul>
+        <li><strong>Accomplished:</strong> Read and identify various sources to build off of. We looked into theoretical physics which alone will not be sufficient, and are instead planning to utilize a Kalman filter. We determined that from machine vision we will have the <em>u</em>, <em>v</em>, and radius that may be converted into <em>x</em>, <em>y</em> coordinates to then predict the motion.</li>
+        </ul>
+    </li>
+
+    <li>
+        <strong>Goal:</strong> Research intro reinforcement learning.
+        <ul>
+        <li><strong>Accomplished:</strong> Determined this adds complexity—but we are still interested and continuing to learn more. We will work in parallel with inverse kinematics to determine if reinforcement learning will help with timing (having the robot arm move the same path, changing balloon throwing time) or if reinforcement learning can actually help with arm movement.</li>
+        </ul>
+    </li>
+    </ol>
+
+    <h3>Targets for Milestone 2 (December 7th Update)</h3>
+    <p>Some of these goals began discussing what we wish to accomplish for Milestone 2, and here are our specific targets:</p>
+    <ul>
+    <li>The next step in the OpenCV detection part of the project is creating a coordinate plane. When a balloon is detected, its world coordinates (<em>x</em>, <em>y</em> values in meters) should be stored to be used by trajectory prediction.
+        <ul>
+    <li>Kalman Filter implementation</li>
+    <li>Arm movement: create a path for poking the balloon (inverse kinematics)</li>
+    <li>Figure out how the balloon trajectory is published so that the robot arm can read and know what point to move to
+        <ul>
+        <li>We have a few different ideas for how this may occur, and an internal deadline before the milestone update will be at the end of Monday, November 30th, in determining which method we will pursue.</li>
+        </ul>
+    </li>
+    </ul>
+    </li>
+    </ul>
+
+    <h3>References &amp; Resources</h3>
+    <p>Currently, we are on track with our timeline, and this next milestone phase will determine if our MVP and stretch goals will need to be updated. To that extent, some of the work we have been reading and looking at to ensure we have a basis going into this next phase include:</p>
+    <ul>
+    <li><strong>Reinforcement Learning</strong>
+        <ul>
+        <li><a href="https://nandakishorej8.medium.com/part-1-policy-based-reinforcement-learning-a-detailed-study-1d4e9b8b5239" target="_blank" rel="noopener noreferrer">Policy Based Reinforcement Learning (Part 1)</a></li>
+        <li><a href="https://nandakishorej8.medium.com/part-2-policy-based-reinforcement-learning-openais-cartpole-with-reinforce-algorithm-18de8cb5efa4" target="_blank" rel="noopener noreferrer">Part 2: OpenAI's CartPole with REINFORCE Algorithm</a></li>
+        <li>Example Code: <a href="https://medium.com/ai-disruption/develop-your-own-game-using-reinforcement-learning-bb9b7f23833f" target="_blank" rel="noopener noreferrer">Develop Your Own Game Using Reinforcement Learning</a></li>
+        </ul>
+    </li>
+    <li><strong>Fun Robo Website</strong>
+        <ul>
+        <li><a href="https://funrobo-olin.notion.site/Course-Schedule-17caf89906bc81e19decc1580148a3a2" target="_blank" rel="noopener noreferrer">FunRobo Course Schedule</a></li>
+        </ul>
+    </li>
+    <li><strong>Kalman Filter</strong>
+        <ul>
+        <li><a href="https://thekalmanfilter.com/kalman-filter-explained-simply/" target="_blank" rel="noopener noreferrer">Kalman Filter Explained Simply</a></li>
+        <li><a href="https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python/blob/master/kf_book/mkf_internal.py" target="_blank" rel="noopener noreferrer">Kalman and Bayesian Filters in Python (mkf_internal.py)</a></li>
+        <li><a href="https://github.com/comprobo25/recitation_examples/blob/main/kalman_filters/kalman_filter_solution.ipynb" target="_blank" rel="noopener noreferrer">CompRobo25 Kalman Filter Solution Notebook</a></li>
+        </ul>
+    </li>
+    <li><strong>Bayesian Filter</strong>
+        <ul>
+        <li><a href="https://users.aalto.fi/~ssarkka/pub/bfs_book_2023_online.pdf" target="_blank" rel="noopener noreferrer">Bayesian Filtering and Smoothing (PDF)</a></li>
+        </ul>
+    </li>
+    <li><strong>Inverse Kinematics</strong>
+        <ul>
+        <li><a href="https://motion.cs.illinois.edu/RoboticSystems/InverseKinematics.html" target="_blank" rel="noopener noreferrer">Robotic Systems: Inverse Kinematics</a></li>
+        <li><a href="https://github.com/INITRobots/OcclusionsfreeIKP/blob/main/Kinova_Gen3_Lite_IKP.py" target="_blank" rel="noopener noreferrer">Kinova Gen3 Lite IKP Script</a></li>
+        </ul>
+    </li>
+    <li><strong>Kinova Arm</strong>
+        <ul>
+        <li><a href="https://github.com/Kinovarobotics/ros2_kortex/tree/jazzy" target="_blank" rel="noopener noreferrer">Kinova Robotics ros2_kortex (Jazzy)</a></li>
+        </ul>
+    </li>
+    <li><strong>Probabilistic Robotics Textbook</strong>
+        <ul>
+        <li><a href="https://docs.ufpr.br/~danielsantos/ProbabilisticRobotics.pdf" target="_blank" rel="noopener noreferrer">Probabilistic Robotics (PDF)</a></li>
+        </ul>
+    </li>
+    </ul>
+        </section>
+
+        
+    </main>
+
+    <footer>
+        
+        <div class="footer-bottom">
+            <p>&copy; Balloon Ninja. All rights reserved.</p>
+            
+        </div>
+    </footer>
+
+    <script src="templatemo-noir-scripts.js"></script>
+</body>
+</html>
