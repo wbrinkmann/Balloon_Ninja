@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Challenges &amp; Learning | Balloon Ninja</title>
+    <link rel="stylesheet" href="templatemo-noir-fashion.css">
+<!-- 
+TemplateMo 599 Noir Fashion
+https://templatemo.com/tm-599-noir-fashion
+-->
+</head>
+<body data-active-nav="docs">
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo-link">
+                <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#fff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#ff3366;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,10 20,50 50,90 80,50" fill="none" stroke="url(#logoGrad)" stroke-width="3"/>
+                    <circle cx="50" cy="50" r="5" fill="url(#logoGrad)"/>
+                </svg>
+                <span class="logo-text">Balloon Ninja</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li class="nav-dropdown">
+                    <a href="#docs" class="nav-link active">Docs</a>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                        <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="challenges.html">Challenges &amp; Learning</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
+                    </ul>
+                </li>
+                <li><a href="team.html" class="nav-link">Team</a></li>
+                <li><a href="https://github.com/wbrinkmann/Balloon_Ninja" class="nav-cta">Github</a></li>
+            </ul>
+            <div class="menu-toggle" id="menuToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-nav" id="mobileNav">
+        <ul class="mobile-nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li>
+                <details class="nav-dropdown mobile-nav-dropdown">
+                    <summary>Docs</summary>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                        <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="challenges.html">Challenges &amp; Learning</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
+                    </ul>
+                </details>
+            </li>
+            <li><a href="team.html">Team</a></li>
+            <li><a href="https://github.com/wbrinkmann/Balloon_Ninja">Github</a></li>
+        </ul>
+    </div>
+
+    <main class="milestone-document" id="home">
+        <header class="section-header milestone-document-header" id="docs">
+            <h1 class="section-title">Challenges &amp; Learning</h1>
+            <p class="section-subtitle">Key Roadblocks, Pivots &amp; Takeaways</p>
+        </header>
+
+        <section class="milestone-section">
+            <p>
+                Throughout this project we ran into various challenges. Here we have chosen a few major challenges we encountered and expanded upon them:
+            </p>
+
+            <h2>1. Arm Path Mapping &amp; Kinematics Scope</h2>
+            <p>
+                Not identifying that the mapping of the path of the arm was a major component of this project until the end of Milestone 2 was a major hurdle. We wrote our own kinematics for the robot arm to start, and ran into issues in the simulation where the arm would just jump from one location to another instead of smoothly following a path. A solution we tried was sending multiple points to give it a trajectory. While this worked a little better in the simulation, the real robot arm kept throwing joint faults and locking up.
+            </p>
+            <p>
+                We then tried to go back to our joystick movement of the arm to pinpoint the error. After getting help from someone with a lot of experience with the arm, we realized we needed to add joint limits to our kinematics. This showed us that there are a lot of details in the kinematics for an arm with this many degrees of freedom. We then pivoted to using the MoveIt kinematics that come with the arm to handle the parts beyond our scope. We came to this realization later in the project than we would have liked and missed valuable debugging time while stuck on our own kinematics. The biggest lesson we learned from this was to use all of our resources where possible and focus on integration. We would likely have had more time to refine our final project if we had pivoted sooner rather than later.
+            </p>
+
+            <h2>2. Python &amp; ROS2 Camera Node Overhead</h2>
+            <p>
+                We initially encountered lag created by Python and ROS2 overhead with our separate <code>/camera</code> node. We knew there could be instances where we wanted multiple nodes to access the camera, which isn&rsquo;t directly supported by how ROS2 accesses hardware. Creating a dedicated <code>/camera_node</code> could have alleviated this, but in testing we noticed significant lag between our movements and detection&mdash;not just in the UI, but also in the terminal output. We troubleshot this with both the internal webcam, external LifeCam, and computer hardware, but saw no major improvements.
+            </p>
+            <p>
+                We also moved the <code>/balloon_tracker</code> node to be threaded so that the UI and prediction could run in parallel. While that was a useful improvement for future work, it did not fix our lag issues in detection. We then decided to integrate the camera back into the file&mdash;calling it <code>/balloon_tracker_integrated</code>. Now it cannot be run at the same time as <code>/calibration</code>, but this is not an issue since <code>/calibration</code> only has to be run once anytime the set-up or desk moves slightly. By integrating it, we avoided using <code>cv_bridge</code>, which we found does not work well with Python&rsquo;s API in ROS2. In the future, if we wanted to try our initial approach again&mdash;especially if more nodes needed camera input in parallel&mdash;we would consider writing the image handling in C++.
+            </p>
+
+            <h2>3. Seven-Second Delay Between <code>/intercept_loc</code> and <code>/expected_time</code></h2>
+            <p>
+                We ran into a 7-second delay between <code>/intercept_loc</code> time and the arm&rsquo;s <code>/expected_time</code>. This feedback loop was created so that if the expected time of the arm reaching the intercept location was after the predicted time of the balloon arriving, the intercept location could be updated to be lower (with a minimum height instated to make sure the arm does not hit the table). This also meant that if the arm was predicted to arrive after the balloon, it would not move at all and instead print a message in the terminal saying the arm would be too slow.
+            </p>
+            <p>
+                This was a major issue&mdash;we had just reduced the camera lag and the UI was interfacing well, but now the arm was the bottleneck. We added a delay in the code so we could still see where the arm would move and poke without triggering the &ldquo;too slow&rdquo; message, but knew that without changing our pipeline somewhere, the arm would never intercept the balloon in time.
+            </p>
+            <p>
+                Originally, the code combined moving to the target and poking into one step. We changed this to a two-step approach: first, the system sees the balloon at the top of the screen, detects it, and moves the arm into position to wait for the drop. Once the user drops the balloon and the fall is detected, it plans the poke from <code>intercept_loc</code>. This approach helped significantly, though it also requires the balloon to be dropped from roughly the same distance away from the arm each time, since the poke is always set to the same depth. Because the balloon has a large diameter, the plane doesn&rsquo;t need to be exact, but some consistency is required.
+            </p>
+            <p>
+                The other work done to reduce the delay was decoupling the MoveIt path planner and publishing directly to <code>/joint_trajectory</code>. While this introduced new considerations around joint movement, it also improved the speed of the arm, as seen when comparing <code>/move_arm_calibration</code> (which keeps the initial approach) and <code>/move_arm_tracking</code>. The full description of how this code was implemented can be found in the <a href="final_docs.html">Final Documentation</a> section.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-bottom">
+            <p>&copy; Balloon Ninja. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="templatemo-noir-scripts.js"></script>
+</body>
+</html>
