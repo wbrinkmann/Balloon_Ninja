@@ -18,7 +18,13 @@ setup(
         # Install launch files
         (os.path.join("share", package_name, "launch"), glob("launch/*.launch.py")),
     ],
-    install_requires=["setuptools"],
+    install_requires=[
+        "setuptools",
+        "numpy",
+        "opencv-python",
+        "scipy",
+        "pymoveit2",
+    ],
     zip_safe=True,
     maintainer="ellie",
     maintainer_email="elliek803@yahoo.com",
