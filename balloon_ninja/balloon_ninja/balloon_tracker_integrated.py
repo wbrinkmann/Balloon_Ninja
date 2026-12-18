@@ -56,6 +56,7 @@ CALIB_PATH = Path(__file__).resolve().parent / "arm_calibration.npz"
 
 # Pixels to robot frame in meters, previously had this in just world
 def pixels_to_robot_frame_meters(u, v, H, H2):
+    """Have the pixel frame go into robot frame meters."""
     if H is None or H2 is None:
         return None
     world_pt = pixel_to_world(u, v, H)

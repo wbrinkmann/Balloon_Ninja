@@ -41,10 +41,10 @@ def get_F_3d(dt):
       a_new = a
 
     Args:
-        dt (_type_): _description_
+        dt (float): Timestep between camera frames
 
     Returns:
-        F: _description_
+        F (np.ndarray): 9x9 state transition matrix
     """
     F = np.eye(9)  # empty initial matrix
     for i in range(3):
@@ -108,7 +108,7 @@ def predict_intercept(
     x_state, y_strike, current_time=0.0, max_horizon=3.0, step_dt=0.01
 ):
     """
-    Predicting where the balloon will be when it hits the horizontal plane that the Kinova arm is striking at.
+    Predicting where the balloon will be when it hits the plane that the Kinova arm is striking at.
 
     Inputs:
         x_state (np.ndarray): Current state [px, py, pz, vx, vy, vz, ax, ay, az]
