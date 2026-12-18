@@ -1,17 +1,24 @@
-# File to create a coordinate plane for detections
-# Instrinsic camera calibration is not reFsuired but recommended (the calibration i did last project) 
 
 #!/usr/bin/env python
- 
+"""Calibrate a checkerboard plane and convert between pixels and world coordinates.
+World coordinates are expressed in meters using the configured checkerboard
+square size.
+"""
 import cv2
 import numpy as np
  
 # Defining the dimensions of checkerboard
-CHECKERBOARD = (6,9) # 10x10 squares
+CHECKERBOARD = (9,9) # 10x10 squares
 SQUARE_SIZE = 0.1  # in meters (~10cm)
 
 def detect_checkerboard(frame):
-    """Find the pixel coordinates of the checkerboard corners"""
+    """Find the pixel coordinates of the checkerboard corners
+    Args:
+        frame: The frame given by the camera
+    Returns:
+        corners: The corners of the detected checkerboard frame
+        or None
+    """
     # Convert to grayscale
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     # Make sure that chessboard is detected and find corners
@@ -23,7 +30,10 @@ def detect_checkerboard(frame):
     return corners
 
 def generate_world_points():
-    """Generate the physical coordinates of the checkerboard corners"""
+    """Generate the physical coordinates of the checkerboard corners
+    Returns:
+        Numpy array of world points based on checkerboard dimensions
+    """
     world_points = []
 
     # Use checkerboard size and dimensions to create world points
@@ -38,7 +48,14 @@ def generate_world_points():
 
 # Conversion matrix
 def calculate_homography(corners):
-    """Calculate the pixel-to-world transformation matrix"""
+    """Calculate the pixel-to-world transformation matrix
+    Args:
+        corners: The corners of the detected checkerboard
+    Returns:
+        The homography matrix H to transform any point on the pixel coordinate
+        plane to world coordinate plane.
+        or None
+    """
     if corners is None:
         return None
     
@@ -57,7 +74,15 @@ def calculate_homography(corners):
 
 # Pixel to world conversion function
 def pixel_to_world(u,v, H):
-    """Convert pixel coordinates into world coordinates"""
+    """Convert pixel coordinates into world coordinates
+    Args:
+        u: The pixel coordinate in the x axis
+        v: The pixel coordinate in the y axis
+        H: The homography matrix for pixel-to-world conversions
+    Returns: 
+        X, Y world coordinates 
+        or None
+    """
     if H is None:    
         return None
     # Pixel matrix
@@ -69,9 +94,17 @@ def pixel_to_world(u,v, H):
     # Return coordinates as floats
     return float(x),float(y)
 
-# Unused as of 12/6
+
 def world_to_pixel(x, y, H):
-    """Convert world coordinates into pixel coordinates"""
+    """Convert world coordinates into pixel coordinates
+    Args:
+        x: The world coordinate in the x axis
+        y: The world coordinate in the y axis
+        H: The homography matrix for pixel-to-world conversions
+    Returns: 
+        u, v pixel coordinates 
+        or None
+    """
     if H is None:
         return None
     # Create inverse matrix of H

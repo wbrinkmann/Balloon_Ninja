@@ -1,7 +1,6 @@
+"""Locate AprilTags and calibrate transformations between arm and world coordinates."""
 import cv2
 import numpy as np
-
-
 from .coordinate_plane import *
 # ------------------------ APRILTAG LOCALIZATION ITEMS ----------------------------------------------------------
 def detect_apriltag(frame):
@@ -62,7 +61,7 @@ def store_tag_position(tag_corners,H,tag_coordinate_list):
     Args:
         tag_corners: Corners of detected apriltag as array
         H: The pixel to world homography matrix
-        tag_coordinate_List: List of april tag coordinate
+        tag_coordinate_list: List of april tag coordinate
     Returns:
         List of april tag coordinate pairs with new coordinate appended
     """
