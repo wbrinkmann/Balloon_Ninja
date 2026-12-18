@@ -13,7 +13,7 @@ https://templatemo.com/tm-599-noir-fashion
 <body data-active-nav="docs">
     <nav id="navbar">
         <div class="nav-container">
-            <a href="#home" class="logo-link">
+            <a href="index.html" class="logo-link">
                 <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
                     <defs>
                         <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -36,6 +36,8 @@ https://templatemo.com/tm-599-noir-fashion
                         <li><a href="milestone2.html">Milestone 2</a></li>
                         <li><a href="final_docs.html">Final Documentation</a></li>
                         <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
                     </ul>
                 </li>
                 <li><a href="team.html" class="nav-link">Team</a></li>
@@ -51,7 +53,7 @@ https://templatemo.com/tm-599-noir-fashion
 
     <div class="mobile-nav" id="mobileNav">
         <ul class="mobile-nav-links">
-            <li><a href="#home">Home</a></li>
+            <li><a href="index.html">Home</a></li>
             <li>
                 <details class="nav-dropdown mobile-nav-dropdown">
                     <summary>Docs</summary>
@@ -61,6 +63,8 @@ https://templatemo.com/tm-599-noir-fashion
                         <li><a href="milestone2.html">Milestone 2</a></li>
                         <li><a href="final_docs.html">Final Documentation</a></li>
                         <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
                     </ul>
                 </details>
             </li>
@@ -71,48 +75,127 @@ https://templatemo.com/tm-599-noir-fashion
 
     <main class="milestone-document" id="home">
         <header class="section-header milestone-document-header" id="docs">
-            <h1 class="section-title">Milestone 1</h1>
-            <p class="section-subtitle">Balloon Ninja Project Update, add date</p>
+            <h1 class="section-title">Final Documentation</h1>
+            <p class="section-subtitle">Balloon Ninja System Architecture &amp; Technical Write-Up</p>
         </header>
 
         <section class="milestone-section">
             <h2>Project Overview</h2>
-            <p>Balloon Ninja is a closed-loop robotics project that uses computer vision and a robotic arm to find and pop a balloon.</p>
-            <div class="milestone-image-placeholder" role="img" aria-label="Image placeholder">
-                <span>Image placeholder</span>
-            </div>
-        </section>
+            <p>
+                The goal of Balloon Ninja, inspired by the video game Fruit Ninja, is to get a robot arm to move to and pop a falling balloon on its own. We utilized machine vision to detect a balloon, mathematically predict its trajectory, and create an algorithm to have the robot arm move to the predicted intercept position. This project was done in Python, utilizing OpenCV for machine vision and ROS2 for robot controls. We tested and calibrated our system using a Kinova Gen3 Lite 6-DOF robot arm.
+            </p>
+            <p>
+                This project explores object detection, coordinate transformations, trajectory prediction, and robot arm manipulation. We developed it as a fun, interactive demonstration, but detecting and intercepting moving objects is relevant to robotics and real-world automation.
+            </p>
 
-        <section class="milestone-section">
-            <h2>System Design</h2>
-            <p>Add the Milestone 1 system design writeup here.</p>
-            <div class="milestone-image-placeholder" role="img" aria-label="Image placeholder">
-                <span>Image placeholder</span>
-            </div>
-        </section>
+            <h2>System Architecture</h2>
+            <figure>
+                <img src="assets/Final_assets/System_Architecture.png" alt="ROS2 system architecture diagram showing calibration, tracking, MoveIt, and Kinova arm nodes and topics.">
+                <figcaption>Figure 1: System architecture showing communication between the calibration, tracking, MoveIt, and Kinova Gen3 Lite control nodes.</figcaption>
+            </figure>
 
-        <section class="milestone-section">
-            <h2>Implementation</h2>
-            <p>Add details about the balloon detection, tracking, and robot arm implementation here.</p>
-            <div class="milestone-image-placeholder" role="img" aria-label="Image placeholder">
-                <span>Image placeholder</span>
-            </div>
-        </section>
+            <h2>Kinematics</h2>
+            <p>
+                We decided to try and write our own kinematics for the Kinova Gen3 Lite. We wanted to gain an understanding of the math behind a 6 degrees of freedom robotic arm. Our code has three different parts:
+            </p>
+            <ul>
+                <li><strong>Forward Kinematics</strong> &ndash; Takes the joint angles to figure out where the end effector is.</li>
+                <li><strong>Jacobian</strong> &ndash; Describes how the end effector moves when the joints turn.</li>
+                <li><strong>Inverse Kinematics</strong> &ndash; Takes the position of the end effector to find the joint angles.</li>
+            </ul>
 
-        <section class="milestone-section">
-            <h2>Testing and Results</h2>
-            <p>Add the Milestone 1 testing process, results, and next steps here.</p>
-            <div class="milestone-image-placeholder" role="img" aria-label="Image placeholder">
-                <span>Image placeholder</span>
-            </div>
+            <h3>Forward Kinematics</h3>
+            <p>
+                We used the arm&rsquo;s given URDF to find the numbers necessary to code the forward kinematics. From the URDF, we were able to get the origin of each joint in comparison to the joint before, the axis of rotation, and limits of the joints. Every step is a 4x4 homogeneous transform with a 3x3 rotation matrix and a position vector all in one matrix. There are two transforms per joint. The origin transform is fixed and based off of the URDF. The motion transform is the joint that is turning. This is built using the Rodrigues rotation formula which rotates a vector around a rotation axis. Our forward kinematics starts with the identity matrix and multiplies on both the origin and motion transforms from joint 1 to joint 6. The result is a 4x4 matrix describing the end effector&rsquo;s position relative to the base frame.
+            </p>
+
+            <h3>Jacobian</h3>
+            <p>
+                The Jacobian is a 6x6 matrix that links how fast each joint turns to how the end effector moves. The top three give the end effector&rsquo;s linear velocity, and the bottom three give the end effector&rsquo;s angular velocity with a column for each joint. We use the Jacobian to tell us how to turn the joints for the end effector position. At each joint, it applies the joint&rsquo;s fixed origin transform, records the joint position, then applies the transformation to move on to the next joint.
+            </p>
+
+            <h3>Inverse Kinematics</h3>
+            <p>
+                Our written inverse kinematics tell us the joint angles we need to get to a certain position. We start with a guess and take small steps that shrink the error until we get to the right end effector position. The kinematics uses damped least squares. To measure the error, the forward kinematics is run at the current joint angles and compared to the target. There is a position and orientation error that is compared. For each iteration, it checks whether the position error is under 1 mm and orientation error is under 0.01 rad. The Jacobian is calculated at the current angles. The Jacobian was then given an orientation weight of 0.1. We also added a checker for singularities where the arm might lose complete mobility. If the smallest singular value of the weighted Jacobian drops below 0.01, the kinematics stop and report that it failed. The steps are then calculated with damped least squares. We limit the step so the joints move at most 0.15 rad. We then added in joint limits to stop the arm from trying to go past its physical constraints. These limits were found in the URDF, and we took in each limit by 0.3 rad to stop the arm from getting close to these limits and starting a joint warning.
+            </p>
+
+            <h2>Design Decisions</h2>
+            <p>
+                Initially, we created scripts to calculate the inverse and forward kinematics. We then wrote an arm node that sent those joint angles to the robot, adding in a poking motion, which was just a set distance in the depth plane away from the plane that we were dropping the balloon. To make sure the inverse kinematics were working with the joint angles we were sending to the robot, we created a <code>robot_frame_testing</code> node.
+            </p>
+            <p>
+                This worked in sim, but did not work in real life because the differences between each joint angle we were sending as <code>JointTrajectories</code> were too large. To try and solve this, we created our own <code>arm_path</code> node. Because there are no obstacles for the arm to avoid, we used linear interpolation to create a Cartesian path line. The <code>arm_path</code> node would publish points that the arm node would subscribe to and move to each point as it was published. However, we had nothing accounting for velocity or acceleration, making the entire thing somewhat jittery. Running into lots of issues with the joint limits, jitteriness, and path creation, we decided to pivot and switch to using Kinova&rsquo;s kinematics library &ndash; MoveIt.
+            </p>
+            <p>
+                We decided to use the <code>pymoveit2</code> library, which uses the MoveIt node to publish joint trajectories and access joint locations through functions that we call in our own <code>move_arm</code> node. This worked fairly well in terms of smooth motion, but the path would sometimes create a path longer than we thought was necessary, making trajectory time predictions up to seven seconds slower than when the arm actually needed to get into place. Ultimately, this was not a viable solution for the arm to get to the right place in time to poke the balloon, so we rewrote the node.
+            </p>
+            <p>
+                We kept some of our logic, with the timing of when the arm moves to poke the balloon and how it stages, pokes, and retracts. However, we added a central point that it returns to when no balloons are detected. We also added the ability for the arm to move into position before the balloon is dropped, so if the user holds the balloon high up, the arm will move into position before you drop and then start the poking timer once it detects the velocity has changed. These two design decisions helped minimize the amount of movement the arm has to do while the balloon falls, speeding up the entire process.
+            </p>
+            <p>
+                Critically, we also changed the way the path planning works. Instead of having MoveIt generate a path, we used MoveIt&rsquo;s inverse kinematics function to find the joint angles at each given staging and poked point. Then we filtered through these angles so that the joint does not wrap around and so that the joint angle change is not greater than a certain threshold. This basically set a bounding box in which the arm could move in, done to minimize weird movements and because the arm should not need to move outside the bounding box and if it did, it would not get to the staging location in time. Then we calculated an expected duration this should take, using a set average joint speed (set to be 0.9 rad/s because any higher and the average would produce some joint speeds that were larger than the robot max velocity threshold of 1.0 rad/s and cause a joint fault). With the expected duration and final joint angle, we can make a <code>JointTrajectory</code> object to be published to the arm, and the arm will try its best to move to the given angles within the given time. This ended up working fairly well, with the arm being able to poke a majority of balloons.
+            </p>
+            <p>
+                For the calibration of the arm and camera, we wanted to have the arm move to a larger range of coordinates to account for any camera warping or distortion. Because of this feature, we could not use the new <code>move_arm</code> node, as the arm was set to a previously mentioned bounding box. Thus, we got rid of the staging, poking, and timing logic, and kept MoveIt&rsquo;s path planning algorithm. This allowed for a larger range of movements, but took a little more time; because this is a one-time process and still took less than 5 minutes, it was not a big deal, it just means we have two different nodes that move the arm.
+            </p>
+
+            <h2>Machine Vision &amp; Calibration</h2>
+            <p>
+                The machine vision aspects of our project are all done using OpenCV, where we capture frames from the camera. We use machine vision to detect balloons and do world coordinate calibrations.
+            </p>
+
+            <h3>Balloon Tracking</h3>
+            <p>
+                Balloon detection and tracking is done using color tracking. We first manually set HSV values for the colors of the balloons we have to detect. We then make a color mask of the frame to return the pixels that lie within the HSV range. Balloons are detected by finding the largest section of in-range pixels returned from the color mask and returning the coordinates and radius of the minimum enclosing circle. To prevent false detection noise, detections that have too small of a radius are filtered out. These steps are repeated for each balloon, and the radius and pixel coordinates of each balloon are returned in a detection list.
+            </p>
+
+            <h3>Pixel to World Coordinates</h3>
+            <p>
+                The balloon tracking module returns the balloon&rsquo;s pixel coordinates, but to have our landing prediction work and the arm path towards a real-world point, we need world coordinates for the balloon as well. Our method of getting a pixel-to-world coordinate calibration was by using a large checkerboard to calibrate. We used OpenCV&rsquo;s built-in checkerboard detection function to give us the pixel corners of the checkerboard, which we then found the world coordinates of using the dimensions we measured for it. We created a homography matrix, a matrix that maps 2D points from one plane to another, based off of the checkerboard&rsquo;s pixel to world conversions, and used the matrix to return any pixel coordinate as a world coordinate in the <code>pixel_to_world</code> function. With this functionality, we were able to get the world coordinates in meters of any balloon at any point.
+            </p>
+
+            <h3>Arm Movement Commands to World Coordinates</h3>
+            <p>
+                To get the robot arm to move to the specific world coordinates of balloons, we had to implement a conversion from the arm&rsquo;s movement command coordinates to real-world coordinates. To do this, we used the world coordinates of an AprilTag attached to the tip of the robot arm. First, we detected the corners of the AprilTag to get its pixel coordinates. Using our <code>pixel_to_world</code> function, we converted the pixel coordinates of the AprilTag to world coordinates. We then utilized a function to store the AprilTag positions in a list, and wrote discrete movement commands to the robot. We stored the movement commands and AprilTag world coordinates in two lists of equal lengths. We converted the lists to NumPy arrays and used them to create a homography matrix to convert robot arm positions to world coordinates. This resulted in the <code>world_to_arm</code> function which converts real-world positions into positions the robot arm reads and moves to.
+            </p>
+
+            <h3>Visualizations</h3>
+            <p>
+                Our visualizations file allows us to see the balloon, checkerboard, and AprilTag detections we implemented. On the frame displayed back to us from the camera, we first add an overlay for the balloon detection. Whenever a balloon is detected, it is circled, and its coordinates and radius are displayed on the screen. This is done by using the coordinate and radius information from balloon tracking to create outlines around the pixels the balloon is detected in. Balloon detection status and coordinates are shown on the display for easy debugging. The checkerboard and AprilTag detections are shown using built-in OpenCV functions.
+            </p>
+
+            <h3>Calibration</h3>
+            <p>
+                The calibration node uses the same camera setup as the balloon tracker. The node first needs to find the checkerboard to start and calculate the pixel-to-world homography. It only needs the checkerboard at the start, so the arm can block it when moving. The node then moves the arm through six calibration points. Each point is the same distance from the arm base to keep the AprilTag in one plane facing the camera. They are spread out side to side and up and down. It needs at least four valid points. After sending each point, the node gives the arm ten seconds to move to the location. If the tag is detected, its world coordinates are stored along with the arm position. If it is not detected, it moves on to the next point. Once every point has been visited, the node calculates the arm-to-world homography with the two sets of lists. It publishes the pixel-to-world and world-to-arm matrices.
+            </p>
+
+            <h2>Balloon Prediction</h2>
+            <p>
+                For balloon prediction there are various factors involved. The node <code>/balloon_tracker_integrated</code> is called such because we originally wanted to open the camera separately to allow both the balloon tracking and calibration to access the camera at the same time. However, due to computational needs and lag time this was not a feasible option for our project as the frames per second was at less than half its capabilities for both the integrated webcam and the LifeCam. In the future this could be explored by incorporating C++ for any camera nodes developed. The decision was made for the <code>/balloon_tracker_integrated</code> node to call upon the prediction of balloon trajectory and where the Kinova arm needs to intercept it, which is accomplished with a Kalman filter and the machine vision functions.
+            </p>
+
+            <h3>Kalman Filter</h3>
+            <p>
+                Our Kalman Filter file allows us to predict where the balloon will be a few seconds in the future, allowing the arm enough time to poke the balloon. The filter tracks a state vector with position, velocity, and acceleration, each for x, y, and z. This is likely more robust than needed for the set-up we are using as depth is aimed to stay constant since we did not use a depth camera, and instead chose to drop the balloon at roughly 0.35 meters from the arm itself. The integrated tracker file ends up zeroing the acceleration after each update to mitigate noisy spikes and as the distance the balloon was falling was not great enough to account for the noise.
+            </p>
+            <p>
+                The filter sets up the matrices which can then be integrated with ROS2 timesteps and the frame captures. The state transition matrix <em>F</em> is a 9x9 matrix that applies standard kinematics across x, y, and z. For process noise covariance, another 9x9 matrix is created, <em>Q</em>, which is built off of a 1D white noise block scaled by a variable <code>accel_var</code> which aims to account for slight disturbances like release differences or air flow. The measurement matrix, <em>H</em>, is how the information from the state vector can be mapped to the position that the balloon [x, y, z] is observed in from the machine vision aspect of this project. Lastly, there is a matrix, <em>R</em>, which is the measurement noise covariance matrix that accounts for the noise from input, in this case the images we receive from the camera. We set the variance for x and y to account for some variation between real and where the balloon is assumed in space. For depth (z), we ended up placing it higher as we are not using depth measurements, and rather accounting for approximation from users on distance from the arm.
+            </p>
+            <p>
+                With these matrices, each frame that is processed has two steps &ndash; predict and update. The prediction step gives the state and covariance after a certain amount of time has passed. Because the balloon will sometimes not be detected, there is a buffer variable, currently set at 0.60 seconds of the balloon not being detected, before the prediction resets. The update function allows for the prediction to be blended with new measurements.
+            </p>
+            <p>
+                Lastly, the <code>predict_intercept</code> function builds off of knowledge gained during an initial test where we approximated the balloon falling to 3 ft/s or 0.9144 m/s and set this as the terminal velocity. This means we did not use free-fall kinematics, but instead the quadratic aerodynamic drag equation where at each step, total speed is used to apply drag across x, y, and z. Velocity and position are constantly evaluated until it crosses the height at which it is supposed to intercept, which also allows <code>time_to_hit</code> to be calculated which is important for the arm to know.
+            </p>
+            <p>
+                Essentially <code>predict</code> and <code>update</code> keep track of where the balloon is right now and the next few frames, and <code>predict_intercept</code> allows the arm to know where the balloon should be when it crosses the set height that it is supposed to intercept at.
+            </p>
         </section>
     </main>
 
     <footer>
-        
         <div class="footer-bottom">
             <p>&copy; Balloon Ninja. All rights reserved.</p>
-            
         </div>
     </footer>
 

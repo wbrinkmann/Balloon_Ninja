@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acknowledgments &amp; AI Statement | Balloon Ninja</title>
+    <link rel="stylesheet" href="templatemo-noir-fashion.css">
+<!-- 
+TemplateMo 599 Noir Fashion
+https://templatemo.com/tm-599-noir-fashion
+-->
+</head>
+<body data-active-nav="docs">
+    <nav id="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="logo-link">
+                <svg class="logo-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:#fff;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#ff3366;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,10 20,50 50,90 80,50" fill="none" stroke="url(#logoGrad)" stroke-width="3"/>
+                    <circle cx="50" cy="50" r="5" fill="url(#logoGrad)"/>
+                </svg>
+                <span class="logo-text">Balloon Ninja</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html" class="nav-link">Home</a></li>
+                <li class="nav-dropdown">
+                    <a href="#docs" class="nav-link active">Docs</a>
+                    <ul class="nav-dropdown-menu">
+                           <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                        <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
+                    </ul>
+                </li>
+                <li><a href="team.html" class="nav-link">Team</a></li>
+                <li><a href="https://github.com/wbrinkmann/Balloon_Ninja" class="nav-cta">Github</a></li>
+            </ul>
+            <div class="menu-toggle" id="menuToggle">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-nav" id="mobileNav">
+        <ul class="mobile-nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li>
+                <details class="nav-dropdown mobile-nav-dropdown">
+                    <summary>Docs</summary>
+                    <ul class="nav-dropdown-menu">
+                        <li><a href="project_proposal.html">Project Proposal</a></li>
+                        <li><a href="milestone1.html">Milestone 1</a></li>
+                        <li><a href="milestone2.html">Milestone 2</a></li>
+                        <li><a href="final_docs.html">Final Documentation</a></li>
+                        <li><a href="physical_setup.html">Physical Set-Up</a></li>
+                        <li><a href="testing.html">Testing</a></li>
+                        <li><a href="acknowledgments.html">Acknowledgments</a></li>
+                    </ul>
+                </details>
+            </li>
+            <li><a href="team.html">Team</a></li>
+            <li><a href="https://github.com/wbrinkmann/Balloon_Ninja">Github</a></li>
+        </ul>
+    </div>
+
+    <main class="milestone-document" id="home">
+        <header class="section-header milestone-document-header" id="docs">
+            <h1 class="section-title">Acknowledgments</h1>
+            <p class="section-subtitle">AI Usage Statement &amp; Credits</p>
+        </header>
+
+        <section class="milestone-section">
+            <h2>AI Statement</h2>
+            <p>
+                Generative AI (Gemini, ChatGPT) was used to help during development for debugging, code review, documentation, and exploring performance optimizations. For example, AI helped us diagnose ROS2 and MoveIt inverse kinematics failures when we had <code>no_ik_solution</code> issues and the Kinova trajectory faulted. It helped us write the joint unwrapping and branch flip guards as none of us had worked with these arms prior to the project and much of our time at the start was spent trying to write the kinematics ourselves. It helped us when we moved to two nodes for the arm tracking &ndash; one for calibration and the other for the tracking as we were now publishing to <code>JointTrajectory</code>.
+            </p>
+            <p>
+                AI was also used to help double check our matrices were aligned between various files as after initial reviews from us we still had a few bugs on where we kept depth constant and where not (at the start of the project not all of us were aligned on which direction x, y and z were for all of our frames) and it helped us identify where bugs would keep popping up due to this issue.
+            </p>
+            <p>
+                All final code was reviewed and if AI code was used it was written again by the team (for learning and understanding of what was being implemented). All comments and docstrings were written by us and all system architecture decisions were ours.
+            </p>
+            <p>
+                AI was also heavily used for UI overlay as that was not a significant learning goal of anyone on the team &ndash; this was mainly when running simulation code for the Kalman filter &ndash; but as it was then used in the <code>balloon_tracker_integrated</code> with threading, it is important to acknowledge.
+            </p>
+
+            <h2>Acknowledgments</h2>
+            <p>
+                The Kalman filter was adapted from the starting code on the CompRobo website &ndash; <a href="https://github.com/comprobo25/recitation_examples/tree/main/kalman_filters" target="_blank" rel="noopener noreferrer">https://github.com/comprobo25/recitation_examples/tree/main/kalman_filters</a>.
+            </p>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-bottom">
+            <p>&copy; Balloon Ninja. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="templatemo-noir-scripts.js"></script>
+</body>
+</html>
